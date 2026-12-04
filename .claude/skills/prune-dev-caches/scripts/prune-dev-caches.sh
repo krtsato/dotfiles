@@ -57,6 +57,21 @@ recent() {
 running() { local rc=0; pgrep "$@" >/dev/null 2>&1 || rc=$?; [ "$rc" -ne 1 ]; }
 xcode_busy() { running -x Xcode || running -f xcodebuild; }
 freed() { local k=$(($(avail) - $1)); [ "$k" -gt 0 ] || k=0; echo "  freed $(human "$k")"; }
+# Docker frees space inside its VM, not on the host disk at once, so df would
+# report 0. These read Docker's own usage of a type ("Images", "Build Cache")
+# in KB, counting shared layers once, or -1 when docker gives no size.
+docker_kb() {
+  docker system df --format '{{.Type}}	{{.Size}}' 2>/dev/null | awk -F '\t' -v t="$1" '
+    $1 == t { n = $2 + 0; u = $2; sub(/^[0-9.]+/, "", u)
+              m = (u == "TB") ? 1e12 : (u == "GB") ? 1e9 : (u == "MB") ? 1e6 : (u == "kB" || u == "KB") ? 1e3 : 1
+              printf "%d\n", n * m / 1024; found = 1 }
+    END { if (!found) print -1 }'
+}
+docker_freed() {
+  local after; after=$(docker_kb "$2")
+  if [ "$1" -lt 0 ] || [ "$after" -lt 0 ]; then echo "  freed unknown (docker system df gave no size)"; return; fi
+  local k=$(($1 - after)); [ "$k" -gt 0 ] || k=0; echo "  freed $(human "$k") (as Docker reports)"
+}
 
 # A process's Claude Code session, shown as its folder and terminal.
 session_of() {
@@ -316,12 +331,12 @@ if want docker; then
     elif printf '%s\n' "$out" | grep -q '^check-by-eye '; then
       skip "a FROM builds its base from a variable; read it, then remove by hand"
     elif [ "$apply" = 1 ] && [ -n "$unused" ]; then
-      s=$(avail)
+      s=$(docker_kb Images)
       for img in $unused; do
         if [ -n "$(docker ps -aq --filter "ancestor=$img")" ]; then skip "$img: a container uses it"; continue; fi
         docker image rm "$img" >/dev/null || skip "$img: docker image rm refused"
       done
-      freed "$s"
+      docker_freed "$s" Images
     fi
   fi
 fi
@@ -338,7 +353,7 @@ if want buildcache; then
     skip "a docker build is running (or pgrep could not tell)"
   else
     docker system df 2>/dev/null | awk '$1 == "Build" {print "  total " $5 ", reclaimable " $6}'
-    if [ "$apply" = 1 ]; then s=$(avail); docker builder prune -f >/dev/null 2>&1 || skip "docker builder prune failed"; freed "$s"; fi
+    if [ "$apply" = 1 ]; then s=$(docker_kb "Build Cache"); docker builder prune -f >/dev/null 2>&1 || skip "docker builder prune failed"; docker_freed "$s" "Build Cache"; fi
   fi
 fi
 
