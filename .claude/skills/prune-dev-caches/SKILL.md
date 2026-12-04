@@ -91,6 +91,8 @@ allowed-tools: Bash(~/.claude/skills/prune-dev-caches/scripts/prune-dev-caches.s
    ```
 
 5. **報告する。** 種類ごとの `freed`（空いた量）と、飛ばした種類とその理由を伝える。
+   `freed` はふだん `df` の前後の差だが、Docker の 2 種（土台のイメージ・ビルドの cache）だけは `docker system df` の前後の差を
+   `(as Docker reports)` を付けて出す。消えるのは Docker の仮想マシンの中で、手元のディスクの空きにはすぐ表れないため（`df` で測ると 0 になる）。
    `warn:` の行が出ていれば、Go のビルドの cache の大きさと消すコマンドを添え、消すかどうかを聞く。
 
 ## 種類ごとの決まり
