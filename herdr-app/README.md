@@ -118,6 +118,7 @@ symlink で、Herdr は動きながらここを読む（保存すれば即座に
 | `mods/herdr-web-browser*`（5 つ） | `install-desktop` が置く Mod | しない（版を上げたら置き直す） |
 | `~/.local/state/herdr/plugins/herdr-web-browser/` | 専用の Chrome のプロフィールと取り込んだログイン | しない |
 | `mods/browser-link/` | リンクを渡す自作の Mod | **する** |
+| `patches/herdr-web-browser-cmd-keys.patch` | 本体に当てる手元の直し（[下](#-キー)） | **する** |
 | `~/.claude/skills/herdr-web-browser/` | Claude Code の skill（`install-agents`）。Codex には `agent-bridge` の symlink で渡す | **する**（dotfiles 側） |
 
 Rust は mise で入れる（`~/.config/mise/config.toml` の `rust = "stable"`）。
@@ -134,6 +135,28 @@ Rust は mise で入れる（`~/.config/mise/config.toml` の `rust = "stable"`�
 | 待ち方 | 裏で起動し、2 秒だけ様子を見る。読み込みは待たない（本体は最大 30 秒待つため） |
 | 失敗したとき | 2 秒以内に失敗で終わったら、普段のブラウザで開く |
 | 別の機械のターミナル | 普段のブラウザで開く |
+
+### ⌘ キー
+
+本体は `⌃` のキーしか扱わないので、手元の直し（`patches/herdr-web-browser-cmd-keys.patch`）を当てて組み立てる。
+起動時に、`⌘` も含めてキーを受け取る方式（kitty のキーボード方式）と、貼り付けをまとめて受け取る方式を宣言する。
+
+| キー | 動き | 仕組み |
+| --- | --- | --- |
+| `⌘C` / `⌘X` | ページか入力欄で選んだ文字をコピー / 切り取り。パスワード欄からはコピーしない | Herdr のコピーは、ターミナルで何も選んでいなければキーをブラウザへ渡す。ブラウザが OSC 52 でクリップボードへ書く。切り取りは、クリップボードを読み返して入ったと確かめてから消す（編集できない文字は消えない） |
+| `⌘V` | ページの入力欄かアドレス欄へ貼り付け | Herdr の貼り付けが送る文字を受けて入れる |
+| `⌘Z` / `⌘⇧Z` | 取り消し / やり直し | ページの `execCommand` |
+
+**効かない `⌘` キー:** Herdr が先に使うキーは、ブラウザに届かない。ブラウザ自身の `⌃` のキーで代わりにする。
+
+| キー | Herdr での意味 | ブラウザでの代わり |
+| --- | --- | --- |
+| `⌘A` | ターミナルの全選択 | 入力欄の中で 3 回クリック |
+| `⌘F` | ターミナル内の検索 | `⌃L` でアドレス欄を開き `/文字` |
+| `⌘L` / `⌘R` / `⌘[` `⌘]` | ペインの移動 / パネル / エージェントの移動 | `⌃L` アドレス欄 / `⌃R` 再読み込み / `⌃B` `⌃F` 戻る・進む |
+| `⌘T` / `⌘W` | タブ / ペイン | `⌃N` `⌃P` でブラウザのタブを移る、`⌃Q` で表示を閉じる |
+
+本物の Chrome のウィンドウで使いたいときは、`⌃E`（表示の切り替え）で普通のウィンドウに切り替える。
 
 ### 取り込んだログイン
 
@@ -185,13 +208,18 @@ cd ~/.config/herdr-app && herdr-app status >/dev/null && old=$(mktemp -d) && mv 
 
 ### ブラウザを上げる
 
-最新のリリースへ上げ、組み立て直してから、Herdr 用の Mod 5 つ・skill・専用の Chrome を置き直す。
+最新のリリースへ上げ、手元の直しを当てて組み立て直してから、Herdr 用の Mod 5 つ・skill・専用の Chrome を置き直す。
+前の版に当てた直しだけを外してから版を移る。それ以外の変更が残っていたら、そこで止まる。
+この置き場では変更を登録（コミット）しない。直しは dotfiles の `patches/` だけに置く。
 `install-browser` は動いているブラウザを終了して開き直すので、ブラウザで書きかけのものがあれば先に済ませる。
 
 ```sh
 cd ~/.local/share/herdr-web-browser &&
   tag=$(gh api repos/MattJColes/herdr-web-browser/releases/latest --jq .tag_name) &&
-  git fetch --tags && git checkout "$tag" &&
+  patch=~/dev/me/dotfiles/herdr-app/patches/herdr-web-browser-cmd-keys.patch &&
+  { test -z "$(git status --porcelain)" || { git apply --reverse --check "$patch" && git apply --reverse "$patch"; }; } &&
+  test -z "$(git status --porcelain)" && git fetch --tags && git checkout --no-overwrite-ignore "$tag" &&
+  git apply "$patch" &&
   mise exec -- cargo build --release --locked &&
   herdr-web-browser install-desktop &&
   herdr-web-browser install-agents &&
@@ -201,6 +229,10 @@ cd ~/.local/share/herdr-web-browser &&
 `install-agents` は `~/.codex/AGENTS.md` にも節を足す。Codex には `agent-bridge` の symlink で
 skill を渡しているので、**足された節は消す**（手順の正本を skill 1 か所にするため）。
 `install-desktop` は、ブラウザのメニューに既にキーがあれば `⌘⇧B` を足さない。
+組み立て直しても、開いているブラウザの表示は古い本体のまま動き続ける。上げた後は、ブラウザのペインを
+閉じて開き直す（`ps -o lstart,command -ax | grep '[h]erdr-web-browser.*view'` の起動時刻で確かめられる）。
+`git apply` が失敗したら、本体の `src/view.rs` が変わって直しが当たらなくなっている。新しい版に合わせて
+直しを作り直し、`patches/` の差分を置き換える（本体が `⌘` を扱うようになっていれば、直しごと消す）。
 
 ### 新しい Mac
 
@@ -212,6 +244,7 @@ macsetup に入っていないので、次の手順で入れる。最初は `her
 tag=$(gh api repos/MattJColes/herdr-web-browser/releases/latest --jq .tag_name) &&
   git clone --branch "$tag" https://github.com/MattJColes/herdr-web-browser ~/.local/share/herdr-web-browser &&
   cd ~/.local/share/herdr-web-browser &&
+  git apply ~/dev/me/dotfiles/herdr-app/patches/herdr-web-browser-cmd-keys.patch &&
   mise exec -- cargo build --release --locked &&
   ./target/release/herdr-web-browser install-cli &&
   ./target/release/herdr-web-browser install-browser &&
@@ -238,6 +271,7 @@ herdr-app do layout.switch '{"name":"my-main"}'
 | `herdr-app do` が `no Herdr window` で失敗する | アプリが起動していない。`open -a Herdr` |
 | Mod を足したら、同じパネルが画面の端にもう 1 つ出た | 1 ファイルずつ書いたため（[上の 2](#他の人の-mod-を足す上げる)）。`layouts/my-main.json` の根の `children` から、その Mod の block を消す |
 | 標準の Mod やレイアウトを直接直したら、元に戻った | 起動のたびに本家の版へ戻され、直したものは `<名前>-edited` に退避される。写してから直す |
+| ブラウザを組み立て直したのに、動きが変わらない | 開いていた表示が古い本体のまま動いている。ブラウザのペインを閉じて開き直す |
 | キーを押しても何も起きない | `herdr-app status` の `errors` を見る。my-main 専用のキーは、ほかのレイアウトでは効かない |
 | ドラッグしたパスの前に空白が入らない | 本体の決まり（必要なときだけ `'...'` で囲み、後ろに空白 1 つ）。Mod や設定からは変えられない |
 | 別のスペースから戻ると File Explorer のパネルが閉じている | スペースごとに戻す対象は共有の設定 `workspace.panels`（`files` と `changes`）で決まり、`file-explorer` が入っていないため。この一覧に `file-explorer` が入れば戻るが、値は Herdr が管理する `shared.json` の中にあり、外から変える命令が無い。そのため`⌘E` → `⌘R` で開き直す（`⌘R` だけだと、前に開いていた Files か Changes が開くことがある） |

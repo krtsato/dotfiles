@@ -30,6 +30,9 @@ mods/file-explorer/gpui-kit.d.ts
 # `herdr-web-browser install-desktop` and stay untracked).
 !mods/browser-link/
 !mods/browser-link/**
+# Local fixes applied to herdr-web-browser before building it.
+!patches/
+!patches/*.patch
 mods/browser-link/gpui-kit.d.ts
 layouts/main.json
 layouts/terminals.json
