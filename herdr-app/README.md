@@ -44,7 +44,7 @@ symlink で、Herdr は動きながらここを読む（保存すれば即座に
 
 | Mod | 取り込んだ版 | 使用許諾 | 動かすもの |
 | --- | --- | --- | --- |
-| [wiraperdana/herdr-file-explorer](https://github.com/wiraperdana/herdr-file-explorer) | `0907b4f` | Apache-2.0 | `sh`・`git`・`cp`・`mv`・`rm`・`trash`・`hc` など。ファイルを変えるのは、右クリックの操作・`⌥` を押しながらのドラッグ（移動）・Finder からのドロップ（コピー）だけ。別の機械のスペースでは、ドロップしたファイルをその機械へ送る。インターネットには繋がない |
+| [wiraperdana/herdr-file-explorer](https://github.com/wiraperdana/herdr-file-explorer) | `0907b4f` | Apache-2.0 | `sh`・`git`・`cp`・`mv`・`rm`・`trash`・`hc` など。ファイルを変えるのは、右クリックの操作・`⌥` を押しながらのドラッグ（移動）・Finder からのドロップだけ。ドロップは、ツリーの外からならコピー、表示中のツリーの中にある項目なら移動、別の機械のスペースならその機械へ送る。インターネットには繋がない |
 
 ## キーの割り当て
 
@@ -96,9 +96,15 @@ symlink で、Herdr は動きながらここを読む（保存すれば即座に
 
 `⌘↩` は、ダイアログの入力欄にいる間だけ「入力の確定」になる。拡大したい場面とは重ならない。
 
-割り当てていない操作（パレットから使う）: ペインの入れ替え（上部のつまみでドラッグもできる）、
-境目を動かす（境目をドラッグもできる）、N 番目のエージェントへ飛ぶ、スペースの次・前、
-レイアウトの切り替え。「ほかのアプリを隠す」はパレットにも出ないので、メニューバーの「Herdr」から使う。
+割り当てていない操作:
+
+| 操作 | 代わりの使い方 |
+| --- | --- |
+| ペインの入れ替え | パレット、またはペイン上部のつまみをドラッグ |
+| スペースの次・前、レイアウトの切り替え | パレット |
+| 境目を動かす | 境目をドラッグ（パレットには出ない） |
+| N 番目のエージェントへ飛ぶ | `herdr-app do agent.select --index N`（パレットには出ない） |
+| ほかのアプリを隠す | メニューバーの「Herdr」（パレットには出ない） |
 
 ## Herdr の中のブラウザ
 
@@ -150,15 +156,19 @@ Rust は mise で入れる（`~/.config/mise/config.toml` の `rust = "stable"`�
 | 写し直す | 下の手順 |
 | キーの既定が増えたか | `keys.json` は手で編集済みなので、新しい既定のキーは**自動では入らない**。変更履歴の「keys.json に足して」を拾う |
 
-写し直す手順（`my-files`）:
+写し直す手順（`my-files`）: 古い写しをよけてから写し直す。
 
 ```sh
 cd ~/.config/herdr-app
 mv mods/my-files /tmp/my-files.old
 herdr-app do mod.clone '{"name":"files","as":"my-files"}'
-# Re-apply the one change: drag_paths on the row, before .on_click
-#   .drag_paths([`${this.root}/${path}`], { on: this.on ?? null })
-herdr-app check mods/my-files
+```
+
+続けて、`mods/my-files/main.js` の行を作る箇所（`.id(` で `file-` から始まる要素）で、
+`.on_click` の直前に次の 1 行を当て直し、`herdr-app check mods/my-files` で確かめる。
+
+```js
+.drag_paths([`${this.root}/${path}`], { on: this.on ?? null })
 ```
 
 写し直す手順（`my-main`）: `herdr-app do layout.clone '{"name":"main","as":"my-main-new"}'` で写し、
@@ -177,14 +187,16 @@ herdr-app check mods/my-files
 
 ### ブラウザを上げる
 
+最新のリリースへ上げ、組み立て直してから、Herdr 用の Mod 5 つ・skill・専用の Chrome を置き直す。
+
 ```sh
 cd ~/.local/share/herdr-web-browser
-tag=v1.6.3   # the release to move to
+tag=$(gh api repos/MattJColes/herdr-web-browser/releases/latest --jq .tag_name)
 git fetch --tags && git checkout "$tag"
 mise exec -- cargo build --release --locked
-herdr-web-browser install-desktop    # reinstall its 5 mods
-herdr-web-browser install-agents     # rewrite the skill
-herdr-web-browser install-browser    # update its own Chrome
+herdr-web-browser install-desktop
+herdr-web-browser install-agents
+herdr-web-browser install-browser
 ```
 
 `install-agents` は `~/.codex/AGENTS.md` にも節を足す。Codex には `agent-bridge` の symlink で
@@ -207,4 +219,4 @@ macsetup に入っていないので、[ブラウザを上げる](#ブラウザ�
 | 標準の Mod やレイアウトを直接直したら、元に戻った | 起動のたびに本家の版へ戻され、直したものは `<名前>-edited` に退避される。写してから直す |
 | キーを押しても何も起きない | `herdr-app status` の `errors` を見る。my-main 専用のキーは、ほかのレイアウトでは効かない |
 | ドラッグしたパスの前に空白が入らない | 本体の決まり（必要なときだけ `'...'` で囲み、後ろに空白 1 つ）。Mod や設定からは変えられない |
-| 別のスペースから戻ると File Explorer のパネルが閉じている | 戻す対象の一覧に入っていないため。直すには `sheet-tabs` まで写す必要があるので、`⌘E` → `⌘R` で開き直す（`⌘R` だけだと、前に開いていた Files か Changes が開くことがある） |
+| 別のスペースから戻ると File Explorer のパネルが閉じている | スペースごとに戻す対象は共有の設定 `workspace.panels`（`files` と `changes`）で決まり、`file-explorer` が入っていないため。この値は Herdr が管理していて外から変える命令が無く、直すには `sheet-tabs` まで写す必要があるので、`⌘E` → `⌘R` で開き直す（`⌘R` だけだと、前に開いていた Files か Changes が開くことがある） |
