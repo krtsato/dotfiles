@@ -1,0 +1,147 @@
+From e9254f1cd3448ea3c97309727a48bf62597b653b Mon Sep 17 00:00:00 2001
+From: krtsato <krtsatoc@gmail.com>
+Date: Sat, 5 Dec 2026 18:12:32 +0900
+Subject: [PATCH] feat(view): Cmd-C/X/Z/A and paste reach the page in herdr
+ desktop
+
+Enable bracketed paste and the Kitty keyboard flag so herdr reports Cmd
+(SUPER). Copy and cut write the page or text-field selection to the
+clipboard over OSC 52; paste inserts text into the page or address bar;
+undo, redo and select all go through execCommand.
+---
+ src/view.rs | 84 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 84 insertions(+)
+
+diff --git a/src/view.rs b/src/view.rs
+index d4f83ca..cb968fa 100644
+--- a/src/view.rs
++++ b/src/view.rs
+@@ -363,6 +363,10 @@ impl Term {
+     fn enter() -> R<Term> {
+         terminal::enable_raw_mode()?;
+         execute!(stdout(), terminal::EnterAlternateScreen, cursor::Hide, event::EnableMouseCapture)?;
++        // Bracketed paste brings Cmd-V text in as one event; the Kitty keyboard flag
++        // makes the terminal report Cmd (SUPER) so Cmd-C/X/Z/A reach the page.
++        let _ = execute!(stdout(), event::EnableBracketedPaste);
++        let _ = execute!(stdout(), event::PushKeyboardEnhancementFlags(event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES));
+         Ok(Term)
+     }
+ }
+@@ -374,6 +378,8 @@ impl Drop for Term {
+         for id in chrome_ids() {
+             let _ = write!(out, "\x1b_Ga=d,d=I,i={id},q=2\x1b\\");
+         }
++        let _ = execute!(out, event::PopKeyboardEnhancementFlags);
++        let _ = execute!(out, event::DisableBracketedPaste);
+         let _ = execute!(out, event::DisableMouseCapture, cursor::Show, terminal::LeaveAlternateScreen);
+         let _ = terminal::disable_raw_mode();
+     }
+@@ -597,6 +603,21 @@ const FIELD_START: u16 = 14;
+ /// against it (herdr places images on whole rows and ignores Kitty's pixel offsets).
+ const PAGE_TOP: u16 = 2;
+ 
++/// The selection a browser would copy: inside a focused text field, else the page's.
++const SELECTED_TEXT_JS: &str = "(() => { const a = document.activeElement; \
++    if (a && typeof a.value === 'string' && typeof a.selectionStart === 'number') \
++    return a.value.slice(a.selectionStart, a.selectionEnd); return String(getSelection()); })()";
++
++/// Put text on the system clipboard through the terminal (OSC 52), so it works
++/// wherever the view runs; herdr writes it to the local clipboard.
++fn copy_to_clipboard(text: &str) {
++    use base64::Engine;
++    let b64 = base64::engine::general_purpose::STANDARD.encode(text);
++    let mut out = stdout();
++    let _ = write!(out, "\x1b]52;c;{b64}\x07");
++    let _ = out.flush();
++}
++
+ struct View {
+     cfg: Config,
+     cells: Cells,
+@@ -1226,6 +1247,10 @@ impl View {
+ 
+     /// Returns false to quit.
+     fn on_key(&mut self, k: KeyEvent) -> R<bool> {
++        if k.modifiers.contains(KeyModifiers::SUPER) {
++            self.on_cmd_key(k)?;
++            return Ok(true);
++        }
+         if let Some(edit) = self.url_input.as_mut() {
+             match edit.key(k) {
+                 Edit::Editing => {}
+@@ -1271,6 +1296,64 @@ impl View {
+         Ok(true)
+     }
+ 
++    /// Cmd shortcuts that a browser handles itself: copy, cut, undo/redo, select all.
++    /// Cmd-V arrives as a bracketed paste instead (see `on_paste`).
++    fn on_cmd_key(&mut self, k: KeyEvent) -> R<()> {
++        let KeyCode::Char(c) = k.code else { return Ok(()) };
++        let c = c.to_ascii_lowercase();
++        if let Some(edit) = self.url_input.as_ref() {
++            if c == 'c' || c == 'x' {
++                let text = edit.text();
++                copy_to_clipboard(&text);
++                self.say("copied");
++            }
++            return Ok(());
++        }
++        let Some(p) = self.page.as_mut() else { return Ok(()) };
++        match c {
++            'c' | 'x' => {
++                let text = p.eval(SELECTED_TEXT_JS)?.as_str().unwrap_or_default().to_string();
++                if text.is_empty() {
++                    return Ok(());
++                }
++                copy_to_clipboard(&text);
++                if c == 'x' {
++                    p.eval("document.execCommand('delete')")?;
++                }
++                self.say(if c == 'x' { "cut" } else { "copied" });
++            }
++            'z' if k.modifiers.contains(KeyModifiers::SHIFT) => {
++                p.eval("document.execCommand('redo')")?;
++            }
++            'z' => {
++                p.eval("document.execCommand('undo')")?;
++            }
++            'y' => {
++                p.eval("document.execCommand('redo')")?;
++            }
++            'a' => {
++                p.eval("document.execCommand('selectAll')")?;
++            }
++            _ => {}
++        }
++        Ok(())
++    }
++
++    /// Cmd-V (and any paste): into the address bar while editing it, else the page.
++    fn on_paste(&mut self, text: &str) -> R<bool> {
++        if let Some(edit) = self.url_input.as_mut() {
++            for ch in text.chars().filter(|ch| !ch.is_control()) {
++                edit.key(KeyEvent::new(KeyCode::Char(ch), KeyModifiers::NONE));
++            }
++            return Ok(true);
++        }
++        if let Some(p) = self.page.as_mut() {
++            let sid = p.session.clone();
++            p.cdp.call("Input.insertText", json!({ "text": text }), Some(&sid))?;
++        }
++        Ok(true)
++    }
++
+     /// Returns false to quit.
+     fn on_mouse(&mut self, m: event::MouseEvent) -> R<bool> {
+         // The spacer row under the address bar belongs to the chrome too.
+@@ -1429,6 +1512,7 @@ fn event_loop(v: &mut View, rx: &Receiver<Msg>) -> R<()> {
+             let res = match event::read()? {
+                 Event::Key(k) if k.kind == KeyEventKind::Press => v.on_key(k),
+                 Event::Mouse(m) => v.on_mouse(m),
++                Event::Paste(text) => v.on_paste(&text),
+                 Event::Resize(..) => {
+                     // relayout_if_resized repaints; the tick restarts the stream at the new size.
+                     last_tick = Instant::now() - Duration::from_secs(10);
+-- 
+2.56.1
+
