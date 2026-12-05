@@ -24,6 +24,11 @@ mods/my-files/gpui-kit.d.ts
 !mods/file-explorer/
 !mods/file-explorer/**
 mods/file-explorer/gpui-kit.d.ts
+# Cmd-click local dev links into herdr-web-browser (its own mods come from
+# `herdr-web-browser install-desktop` and stay untracked).
+!mods/browser-link/
+!mods/browser-link/**
+mods/browser-link/gpui-kit.d.ts
 layouts/main.json
 layouts/terminals.json
 layouts/win98.json
