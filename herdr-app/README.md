@@ -219,9 +219,9 @@ tag=$(gh api repos/MattJColes/herdr-web-browser/releases/latest --jq .tag_name) 
   ./target/release/herdr-web-browser install-agents
 ```
 
-Herdr は、ログインシェルの PATH から `herdr-web-browser` を探す。`~/.local/bin` が入っていないと、
-リンクは普段のブラウザで開く。`zsh -lic 'echo $PATH'` に `~/.local/bin` があるかを確かめ、無ければ
-シェルの設定で足す。
+リンクを受ける Mod が `herdr-web-browser` を見つけられないと、リンクは普段のブラウザで開く。
+Finder や Dock から起動した Herdr は `~/.local/bin` を自分で PATH に補うので、`install-cli` の
+リンクがあれば足りる。開かないときは `ls -l ~/.local/bin/herdr-web-browser` でリンクを確かめる。
 
 どのレイアウトを表示するかは dotfiles に入らない（Herdr が `shared.json` に持つ）。新しい Mac の Herdr は
 標準の `main` で開くので、起動したら my-main に切り替える。切り替えないと、my-main 専用のキー・
