@@ -14,6 +14,12 @@
 # read-only and rewritten whole on every start, so they stay ignored.
 !layouts/
 !layouts/*.json
+# Shipped files mod cloned to add drag_paths (absolute paths into terminals).
+!mods/
+!mods/my-files/
+!mods/my-files/**
+# Type stubs Herdr writes into every mod folder; not the owner's.
+mods/my-files/gpui-kit.d.ts
 layouts/main.json
 layouts/terminals.json
 layouts/win98.json
