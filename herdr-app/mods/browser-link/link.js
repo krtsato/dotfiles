@@ -1,6 +1,6 @@
-// Open Cmd-clicked local dev server links (localhost, 127.0.0.1, *.localhost, LAN)
-// in herdr-web-browser beside the clicked pane. Same pattern as the plugin's
-// own link handler (herdr-plugin.toml, local-dev-server); other links pass.
+// Open every Cmd-clicked http(s) link in herdr-web-browser beside the clicked
+// pane (the plugin's own handler only takes local dev links). Other links,
+// remote terminals and failures pass to the next handler / the usual opener.
 import { exec } from "herdr";
 
 export async function handleLink({ link, source }) {
