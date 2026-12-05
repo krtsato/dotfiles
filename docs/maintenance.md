@@ -84,6 +84,7 @@ for r in <repos>; do (cd ~/dev/me/$r && echo "$r: $($GL run --config ~/dev/me/mc
 | --- | --- | --- |
 | 定期実行の失敗と停滞の通知 | 毎日 | `krtsato/watcher` が外から見張り、課題 1 本と Slack に出す。**新しい定期ワークフローを足したら watcher の監視表への追記が要る**（各リポにあった `notify-failures.yaml` と `scripts/health-check*` は削除済み） |
 | Docker の掃除 | 毎回の同期で自動 | tradingview の取り込み 3 本が `always()` で prune する。note の同期は 2026-10-20 から Docker を使わない |
+| Herdr app の写した部品・取り込んだ Mod・ブラウザ | Herdr の版が上がったとき | `herdr-app/README.md` の「保守」節 |
 | 止められた digest の下書き | 失敗を調べるとき | `~/.config/mcp-invest-knowledge/withheld-drafts`（14 日 / 50 件） |
 
 ## 関連文書

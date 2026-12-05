@@ -2,6 +2,8 @@
 # Roles of each file: ~/.config/herdr-app/AGENTS.md, section "The files".
 *
 !.gitignore
+# How this setup is organised and maintained.
+!README.md
 !settings.json
 # What every key does. Seeded on first launch, then the owner's to rebind.
 !keys.json
