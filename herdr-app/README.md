@@ -44,7 +44,7 @@ symlink で、Herdr は動きながらここを読む（保存すれば即座に
 
 | Mod | 取り込んだ版 | 使用許諾 | 動かすもの |
 | --- | --- | --- | --- |
-| [wiraperdana/herdr-file-explorer](https://github.com/wiraperdana/herdr-file-explorer) | `0907b4f` | Apache-2.0 | `sh`・`git`・`cp`・`mv`・`rm`・`trash`・`hc` など。ファイルを変えるのは、右クリックの操作・`⌥` を押しながらのドラッグ（移動）・Finder からのドロップだけ。ドロップは、ツリーの外からならコピー、表示中のツリーの中にある項目なら移動、別の機械のスペースならその機械へ送る。インターネットには繋がない |
+| [wiraperdana/herdr-file-explorer](https://github.com/wiraperdana/herdr-file-explorer) | `0907b4f` | Apache-2.0 | `sh`・`git`・`cp`・`mv`・`rm`・`trash`・`hc` など。ファイルを変えるのは、右クリックの操作・`⌥` を押しながらのドラッグ（移動）・Finder からのドロップだけ。ドロップは、ツリーの外からならコピー、File Explorer のルートフォルダ配下にある項目なら（折りたたまれていても）移動、別の機械のスペースならその機械へ送る。インターネットには繋がない |
 
 ## キーの割り当て
 
@@ -159,9 +159,7 @@ Rust は mise で入れる（`~/.config/mise/config.toml` の `rust = "stable"`�
 写し直す手順（`my-files`）: 古い写しをよけてから写し直す。
 
 ```sh
-cd ~/.config/herdr-app
-mv mods/my-files /tmp/my-files.old
-herdr-app do mod.clone '{"name":"files","as":"my-files"}'
+cd ~/.config/herdr-app && mv mods/my-files /tmp/my-files.old && herdr-app do mod.clone '{"name":"files","as":"my-files"}'
 ```
 
 続けて、`mods/my-files/main.js` の行を作る箇所（`.id(` で `file-` から始まる要素）で、
@@ -190,13 +188,13 @@ herdr-app do mod.clone '{"name":"files","as":"my-files"}'
 最新のリリースへ上げ、組み立て直してから、Herdr 用の Mod 5 つ・skill・専用の Chrome を置き直す。
 
 ```sh
-cd ~/.local/share/herdr-web-browser
-tag=$(gh api repos/MattJColes/herdr-web-browser/releases/latest --jq .tag_name)
-git fetch --tags && git checkout "$tag"
-mise exec -- cargo build --release --locked
-herdr-web-browser install-desktop
-herdr-web-browser install-agents
-herdr-web-browser install-browser
+cd ~/.local/share/herdr-web-browser &&
+  tag=$(gh api repos/MattJColes/herdr-web-browser/releases/latest --jq .tag_name) &&
+  git fetch --tags && git checkout "$tag" &&
+  mise exec -- cargo build --release --locked &&
+  herdr-web-browser install-desktop &&
+  herdr-web-browser install-agents &&
+  herdr-web-browser install-browser
 ```
 
 `install-agents` は `~/.codex/AGENTS.md` にも節を足す。Codex には `agent-bridge` の symlink で
@@ -219,4 +217,4 @@ macsetup に入っていないので、[ブラウザを上げる](#ブラウザ�
 | 標準の Mod やレイアウトを直接直したら、元に戻った | 起動のたびに本家の版へ戻され、直したものは `<名前>-edited` に退避される。写してから直す |
 | キーを押しても何も起きない | `herdr-app status` の `errors` を見る。my-main 専用のキーは、ほかのレイアウトでは効かない |
 | ドラッグしたパスの前に空白が入らない | 本体の決まり（必要なときだけ `'...'` で囲み、後ろに空白 1 つ）。Mod や設定からは変えられない |
-| 別のスペースから戻ると File Explorer のパネルが閉じている | スペースごとに戻す対象は共有の設定 `workspace.panels`（`files` と `changes`）で決まり、`file-explorer` が入っていないため。この値は Herdr が管理していて外から変える命令が無く、直すには `sheet-tabs` まで写す必要があるので、`⌘E` → `⌘R` で開き直す（`⌘R` だけだと、前に開いていた Files か Changes が開くことがある） |
+| 別のスペースから戻ると File Explorer のパネルが閉じている | スペースごとに戻す対象は共有の設定 `workspace.panels`（`files` と `changes`）で決まり、`file-explorer` が入っていないため。この一覧に `file-explorer` が入れば戻るが、値は Herdr が管理する `shared.json` の中にあり、外から変える命令が無い。そのため`⌘E` → `⌘R` で開き直す（`⌘R` だけだと、前に開いていた Files か Changes が開くことがある） |
