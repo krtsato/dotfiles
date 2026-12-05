@@ -208,14 +208,17 @@ cd ~/.config/herdr-app && herdr-app status >/dev/null && old=$(mktemp -d) && mv 
 
 ### ブラウザを上げる
 
-最新のリリースへ上げ、組み立て直してから、Herdr 用の Mod 5 つ・skill・専用の Chrome を置き直す。
+最新のリリースへ上げ、手元の直しを当てて組み立て直してから、Herdr 用の Mod 5 つ・skill・専用の Chrome を置き直す。
+前の版に当てた直しだけを外してから版を移る。それ以外の変更が残っていたら、そこで止まる。
 `install-browser` は動いているブラウザを終了して開き直すので、ブラウザで書きかけのものがあれば先に済ませる。
 
 ```sh
 cd ~/.local/share/herdr-web-browser &&
   tag=$(gh api repos/MattJColes/herdr-web-browser/releases/latest --jq .tag_name) &&
-  git checkout -- . && git fetch --tags && git checkout "$tag" &&
-  git apply ~/dev/me/dotfiles/herdr-app/patches/herdr-web-browser-cmd-keys.patch &&
+  patch=~/dev/me/dotfiles/herdr-app/patches/herdr-web-browser-cmd-keys.patch &&
+  { git diff --quiet || { git apply --reverse --check "$patch" && git apply --reverse "$patch"; }; } &&
+  git diff --quiet && git fetch --tags && git checkout "$tag" &&
+  git apply "$patch" &&
   mise exec -- cargo build --release --locked &&
   herdr-web-browser install-desktop &&
   herdr-web-browser install-agents &&
