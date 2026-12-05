@@ -343,8 +343,7 @@
                       },
                       "focus_lone": false,
                       "veil": 0.15000000596046448,
-                      "gap": 1,
-                      "lone": true
+                      "gap": 1
                     }
                   },
                   "background": "border"
@@ -448,5 +447,8 @@
     12,
     16
   ],
-  "preview": "mods/sheet-tabs/preview.svg"
+  "preview": "mods/sheet-tabs/preview.svg",
+  "link_handlers": [
+    "browser-link"
+  ]
 }

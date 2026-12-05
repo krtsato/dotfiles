@@ -90,7 +90,8 @@
     "cmd-alt-6": "agent.select:6",
     "cmd-alt-7": "agent.select:7",
     "cmd-alt-8": "agent.select:8",
-    "cmd-alt-9": "agent.select:9"
+    "cmd-alt-9": "agent.select:9",
+    "cmd-shift-b": "mod.open:herdr-web-browser"
   },
   "terminal": {
     "cmd-f": "terminal.search",
@@ -113,6 +114,6 @@
         "child": "file-explorer"
       }
     },
-    "cmd-shift-b": "layout.toggle:panel"
+    "cmd-alt-b": "layout.toggle:panel"
   }
 }
