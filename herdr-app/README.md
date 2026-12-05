@@ -159,7 +159,7 @@ Rust は mise で入れる（`~/.config/mise/config.toml` の `rust = "stable"`�
 写し直す手順（`my-files`）: Herdr が起動していることを確かめ、古い写しをよけてから写し直す。写しに失敗したら、よけた写しを元に戻す。
 
 ```sh
-cd ~/.config/herdr-app && herdr-app status >/dev/null && mv mods/my-files /tmp/my-files.old && { herdr-app do mod.clone '{"name":"files","as":"my-files"}' || mv /tmp/my-files.old mods/my-files; }
+cd ~/.config/herdr-app && herdr-app status >/dev/null && old=$(mktemp -d) && mv mods/my-files "$old/" && { herdr-app do mod.clone '{"name":"files","as":"my-files"}' || { mv "$old/my-files" mods/ && false; }; }
 ```
 
 続けて、`mods/my-files/main.js` の行を作る箇所（`.id(` で `file-` から始まる要素）で、
@@ -216,6 +216,14 @@ tag=$(gh api repos/MattJColes/herdr-web-browser/releases/latest --jq .tag_name) 
   ./target/release/herdr-web-browser install-browser &&
   ./target/release/herdr-web-browser install-desktop &&
   ./target/release/herdr-web-browser install-agents
+```
+
+どのレイアウトを表示するかは dotfiles に入らない（Herdr が `shared.json` に持つ）。新しい Mac の Herdr は
+標準の `main` で開くので、起動したら my-main に切り替える。切り替えないと、my-main 専用のキー・
+ドラッグできる Files・リンクの受け口が効かない。
+
+```sh
+herdr-app do layout.switch '{"name":"my-main"}'
 ```
 
 ## 困ったとき
