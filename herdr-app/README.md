@@ -156,10 +156,10 @@ Rust は mise で入れる（`~/.config/mise/config.toml` の `rust = "stable"`�
 | 写し直す | 下の手順 |
 | キーの既定が増えたか | `keys.json` は手で編集済みなので、新しい既定のキーは**自動では入らない**。変更履歴の「keys.json に足して」を拾う |
 
-写し直す手順（`my-files`）: 古い写しをよけてから写し直す。
+写し直す手順（`my-files`）: Herdr が起動していることを確かめ、古い写しをよけてから写し直す。写しに失敗したら、よけた写しを元に戻す。
 
 ```sh
-cd ~/.config/herdr-app && mv mods/my-files /tmp/my-files.old && herdr-app do mod.clone '{"name":"files","as":"my-files"}'
+cd ~/.config/herdr-app && herdr-app status >/dev/null && mv mods/my-files /tmp/my-files.old && { herdr-app do mod.clone '{"name":"files","as":"my-files"}' || mv /tmp/my-files.old mods/my-files; }
 ```
 
 続けて、`mods/my-files/main.js` の行を作る箇所（`.id(` で `file-` から始まる要素）で、
@@ -204,9 +204,19 @@ skill を渡しているので、**足された節は消す**（手順の正本�
 ### 新しい Mac
 
 dotfiles を置けば、設定・キー・my-main・自作と取り込んだ Mod は揃う。ブラウザ本体は
-macsetup に入っていないので、[ブラウザを上げる](#ブラウザを上げる)の手順で入れる
-（最初は `git clone --branch v1.6.2 https://github.com/MattJColes/herdr-web-browser ~/.local/share/herdr-web-browser`、
-組み立ての後に `install-cli`）。ログインの取り込みもやり直す。
+macsetup に入っていないので、次の手順で入れる。最初は `herdr-web-browser` の命令がまだ無いので、
+組み立てた本体を直接呼んで `install-cli` から始める。終わったらログインの取り込みもやり直す。`install-agents` が `~/.codex/AGENTS.md` に足す節は、上と同じく消す。
+
+```sh
+tag=$(gh api repos/MattJColes/herdr-web-browser/releases/latest --jq .tag_name) &&
+  git clone --branch "$tag" https://github.com/MattJColes/herdr-web-browser ~/.local/share/herdr-web-browser &&
+  cd ~/.local/share/herdr-web-browser &&
+  mise exec -- cargo build --release --locked &&
+  ./target/release/herdr-web-browser install-cli &&
+  ./target/release/herdr-web-browser install-browser &&
+  ./target/release/herdr-web-browser install-desktop &&
+  ./target/release/herdr-web-browser install-agents
+```
 
 ## 困ったとき
 
