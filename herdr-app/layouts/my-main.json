@@ -368,6 +368,13 @@
                           }
                         },
                         {
+                          "id": "file-explorer",
+                          "type": "block",
+                          "content": {
+                            "mod": "file-explorer"
+                          }
+                        },
+                        {
                           "id": "changes",
                           "type": "block",
                           "content": {
