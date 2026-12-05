@@ -210,6 +210,7 @@ cd ~/.config/herdr-app && herdr-app status >/dev/null && old=$(mktemp -d) && mv 
 
 最新のリリースへ上げ、手元の直しを当てて組み立て直してから、Herdr 用の Mod 5 つ・skill・専用の Chrome を置き直す。
 前の版に当てた直しだけを外してから版を移る。それ以外の変更が残っていたら、そこで止まる。
+この置き場では変更を登録（コミット）しない。直しは dotfiles の `patches/` だけに置く。
 `install-browser` は動いているブラウザを終了して開き直すので、ブラウザで書きかけのものがあれば先に済ませる。
 
 ```sh

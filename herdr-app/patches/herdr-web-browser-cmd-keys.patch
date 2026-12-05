@@ -1,4 +1,4 @@
-From 3bdeaea64634f6b93765c8e336e8bbc49995649d Mon Sep 17 00:00:00 2001
+From a5e70f50e5736a98a947c9275a212d675412bf65 Mon Sep 17 00:00:00 2001
 From: krtsato <krtsatoc@gmail.com>
 Date: Sat, 5 Dec 2026 18:12:32 +0900
 Subject: [PATCH] feat(view): Cmd-C/X/Z/A and paste reach the page in herdr
@@ -9,14 +9,14 @@ Enable bracketed paste and the Kitty keyboard flag so herdr reports Cmd
 clipboard over OSC 52; paste inserts text into the page or address bar;
 undo, redo and select all go through execCommand.
 ---
- src/view.rs | 144 +++++++++++++++++++++++++++++++++++++++++++++++++---
- 1 file changed, 137 insertions(+), 7 deletions(-)
+ src/view.rs | 155 +++++++++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 148 insertions(+), 7 deletions(-)
 
 diff --git a/src/view.rs b/src/view.rs
-index d4f83ca..5da5ccd 100644
+index d4f83ca..775a6a6 100644
 --- a/src/view.rs
 +++ b/src/view.rs
-@@ -357,25 +357,53 @@ fn spawn_writer() -> (Sender<Out>, std::thread::JoinHandle<()>) {
+@@ -357,25 +357,59 @@ fn spawn_writer() -> (Sender<Out>, std::thread::JoinHandle<()>) {
      (tx, handle)
  }
  
@@ -42,8 +42,11 @@ index d4f83ca..5da5ccd 100644
 -        Ok(Term)
 +        // Bracketed paste brings Cmd-V text in as one event; the Kitty keyboard flag
 +        // makes the terminal report Cmd (SUPER) so Cmd-C/X/Z reach the page.
-+        t.paste = execute!(stdout(), event::EnableBracketedPaste).is_ok();
-+        t.keyboard = execute!(stdout(), event::PushKeyboardEnhancementFlags(event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)).is_ok();
++        // Marked before writing for the same reason; turning them off unasked is harmless.
++        t.paste = true;
++        let _ = execute!(stdout(), event::EnableBracketedPaste);
++        t.keyboard = true;
++        let _ = execute!(stdout(), event::PushKeyboardEnhancementFlags(event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES));
 +        Ok(t)
      }
  }
@@ -67,7 +70,10 @@ index d4f83ca..5da5ccd 100644
 +            let _ = execute!(out, event::DisableBracketedPaste);
 +        }
 +        if self.screen {
-+            let _ = execute!(out, event::DisableMouseCapture, cursor::Show, terminal::LeaveAlternateScreen);
++            // One at a time, so a failed write doesn't skip the rest.
++            let _ = execute!(out, event::DisableMouseCapture);
++            let _ = execute!(out, cursor::Show);
++            let _ = execute!(out, terminal::LeaveAlternateScreen);
 +        }
 +        if self.raw {
 +            let _ = terminal::disable_raw_mode();
@@ -77,7 +83,7 @@ index d4f83ca..5da5ccd 100644
      }
  }
  
-@@ -597,6 +625,40 @@ const FIELD_START: u16 = 14;
+@@ -597,6 +631,40 @@ const FIELD_START: u16 = 14;
  /// against it (herdr places images on whole rows and ignores Kitty's pixel offsets).
  const PAGE_TOP: u16 = 2;
  
@@ -118,7 +124,7 @@ index d4f83ca..5da5ccd 100644
  struct View {
      cfg: Config,
      cells: Cells,
-@@ -1226,6 +1288,10 @@ impl View {
+@@ -1226,6 +1294,10 @@ impl View {
  
      /// Returns false to quit.
      fn on_key(&mut self, k: KeyEvent) -> R<bool> {
@@ -129,7 +135,7 @@ index d4f83ca..5da5ccd 100644
          if let Some(edit) = self.url_input.as_mut() {
              match edit.key(k) {
                  Edit::Editing => {}
-@@ -1271,6 +1337,69 @@ impl View {
+@@ -1271,6 +1343,74 @@ impl View {
          Ok(true)
      }
  
@@ -161,7 +167,12 @@ index d4f83ca..5da5ccd 100644
 +                    self.say(format!("copy failed: {e}"));
 +                    return Ok(());
 +                }
-+                let cut = c == 'x' && clipboard_holds(&text) && p.eval("document.execCommand('delete')")?.as_bool() == Some(true);
++                let cut = c == 'x' && clipboard_holds(&text) && {
++                    // Delete only if the selection is still the text that was copied.
++                    let want = serde_json::to_string(&text)?;
++                    let js = format!("({SELECTED_TEXT_JS}) === {want} && document.execCommand('delete')");
++                    p.eval(&js)?.as_bool() == Some(true)
++                };
 +                self.say(if cut { "cut" } else { "copied" });
 +            }
 +            'z' if k.modifiers.contains(KeyModifiers::SHIFT) => {
@@ -199,7 +210,7 @@ index d4f83ca..5da5ccd 100644
      /// Returns false to quit.
      fn on_mouse(&mut self, m: event::MouseEvent) -> R<bool> {
          // The spacer row under the address bar belongs to the chrome too.
-@@ -1429,6 +1558,7 @@ fn event_loop(v: &mut View, rx: &Receiver<Msg>) -> R<()> {
+@@ -1429,6 +1569,7 @@ fn event_loop(v: &mut View, rx: &Receiver<Msg>) -> R<()> {
              let res = match event::read()? {
                  Event::Key(k) if k.kind == KeyEventKind::Press => v.on_key(k),
                  Event::Mouse(m) => v.on_mouse(m),
