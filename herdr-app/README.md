@@ -25,6 +25,7 @@ symlink で、Herdr は動きながらここを読む（保存すれば即座に
 | --- | --- |
 | `settings.json` | 見た目と動きの設定。`minimum_contrast: 1.6`（読みにくい色の文字だけ白か黒に寄せる） |
 | `keys.json` | キーの割り当て（[下の表](#キーの割り当て)） |
+| `themes/*.json` | 持ち主が足した色の組み合わせ（`atom-one-dark`・`win98`） |
 | `programs.json` | 「+」メニューの Browser。`herdr-web-browser install-desktop` が作る |
 | `layouts/my-main.json` | 標準の `main` の写し。いま表示しているレイアウト |
 | `mods/my-files/` | 標準の `files` の写し。行をターミナルへドラッグすると絶対パスが入る |
@@ -35,15 +36,15 @@ symlink で、Herdr は動きながらここを読む（保存すれば即座に
 
 | 場所 | 変更 | 理由 |
 | --- | --- | --- |
-| 右のパネル（`panel-body`） | Files の中身を `my-files` に差し替え、3 つ目に `file-explorer` を追加 | ドラッグで絶対パスを入れるため。標準の `files` にはドラッグが無い |
-| ペインの枠（`pane`） | `lone: false` | ペインが 1 つのタブで、見出しがタブと二重に見えないように |
+| 右のパネル（`panel-body`） | Files の中身を `my-files` に差し替え、Files と Changes の間に `file-explorer` を追加（並びは `files` → `file-explorer` → `changes`） | ドラッグで絶対パスを入れるため。標準の `files` にはドラッグが無い |
+| ペインの枠（`pane`） | 標準の `lone: true` をやめ、既定（分割したときだけ枠と見出しを出す）に戻した | ペインが 1 つのタブで、見出しがタブと二重に見えないように |
 | 根（root） | `link_handlers: ["browser-link"]` | リンクのクリックを Herdr の中のブラウザへ渡すため |
 
 ### 取り込んだ他の人の Mod
 
 | Mod | 取り込んだ版 | 使用許諾 | 動かすもの |
 | --- | --- | --- | --- |
-| [wiraperdana/herdr-file-explorer](https://github.com/wiraperdana/herdr-file-explorer) | `0907b4f` | Apache-2.0 | `sh`・`git`・`cp`・`mv`・`rm`・`trash` など。ファイルを変えるのは右クリックの操作と Finder からのドロップだけ。ネットには繋がない |
+| [wiraperdana/herdr-file-explorer](https://github.com/wiraperdana/herdr-file-explorer) | `0907b4f` | Apache-2.0 | `sh`・`git`・`cp`・`mv`・`rm`・`trash`・`hc` など。ファイルを変えるのは、右クリックの操作・`⌥` を押しながらのドラッグ（移動）・Finder からのドロップ（コピー）だけ。別の機械のスペースでは、ドロップしたファイルをその機械へ送る。インターネットには繋がない |
 
 ## キーの割り当て
 
@@ -66,7 +67,7 @@ symlink で、Herdr は動きながらここを読む（保存すれば即座に
 | スペース | `⌘N` | 新しいスペース |
 | | `⌃1`〜`⌃9` | N 番目のスペース |
 | | `⇧F2` | スペースの名前を変える |
-| 探す | `⌘P` | コマンドパレット（すべての操作を名前で探せる） |
+| 探す | `⌘P` | コマンドパレット（ほとんどの操作を名前で探せる） |
 | | `⌘G` | タブを探す（picker） |
 | パネル | `⌘B` | 左の欄の開閉 |
 | | `⌘R` | 右のパネルの開閉（my-main のみ） |
@@ -97,7 +98,7 @@ symlink で、Herdr は動きながらここを読む（保存すれば即座に
 
 割り当てていない操作（パレットから使う）: ペインの入れ替え（上部のつまみでドラッグもできる）、
 境目を動かす（境目をドラッグもできる）、N 番目のエージェントへ飛ぶ、スペースの次・前、
-レイアウトの切り替え、ほかのアプリを隠す。
+レイアウトの切り替え。「ほかのアプリを隠す」はパレットにも出ないので、メニューバーの「Herdr」から使う。
 
 ## Herdr の中のブラウザ
 
@@ -162,7 +163,8 @@ herdr-app check mods/my-files
 
 写し直す手順（`my-main`）: `herdr-app do layout.clone '{"name":"main","as":"my-main-new"}'` で写し、
 [標準の main から変えたところ](#my-main-で標準の-main-から変えたところ)の 3 か所を当て直してから、
-`my-main.json` と入れ替える。
+`my-main.json` と入れ替える。`layout.clone` は写しの方へ表示を切り替えるので、最後に
+`herdr-app do layout.switch '{"name":"my-main"}'` で戻す（戻さないと my-main 専用の `⌘E`・`⌘R` が効かない）。
 
 ### 他の人の Mod を足す・上げる
 
@@ -177,11 +179,12 @@ herdr-app check mods/my-files
 
 ```sh
 cd ~/.local/share/herdr-web-browser
-git fetch --tags && git checkout <新しいタグ>
+tag=v1.6.3   # the release to move to
+git fetch --tags && git checkout "$tag"
 mise exec -- cargo build --release --locked
-herdr-web-browser install-desktop    # Mod 5 つを置き直す
-herdr-web-browser install-agents     # skill を書き直す
-herdr-web-browser install-browser    # 専用の Chrome を最新に
+herdr-web-browser install-desktop    # reinstall its 5 mods
+herdr-web-browser install-agents     # rewrite the skill
+herdr-web-browser install-browser    # update its own Chrome
 ```
 
 `install-agents` は `~/.codex/AGENTS.md` にも節を足す。Codex には `agent-bridge` の symlink で
@@ -192,7 +195,7 @@ skill を渡しているので、**足された節は消す**（手順の正本�
 
 dotfiles を置けば、設定・キー・my-main・自作と取り込んだ Mod は揃う。ブラウザ本体は
 macsetup に入っていないので、[ブラウザを上げる](#ブラウザを上げる)の手順で入れる
-（最初は `git clone --branch <タグ> https://github.com/MattJColes/herdr-web-browser ~/.local/share/herdr-web-browser`、
+（最初は `git clone --branch v1.6.2 https://github.com/MattJColes/herdr-web-browser ~/.local/share/herdr-web-browser`、
 組み立ての後に `install-cli`）。ログインの取り込みもやり直す。
 
 ## 困ったとき
@@ -204,4 +207,4 @@ macsetup に入っていないので、[ブラウザを上げる](#ブラウザ�
 | 標準の Mod やレイアウトを直接直したら、元に戻った | 起動のたびに本家の版へ戻され、直したものは `<名前>-edited` に退避される。写してから直す |
 | キーを押しても何も起きない | `herdr-app status` の `errors` を見る。my-main 専用のキーは、ほかのレイアウトでは効かない |
 | ドラッグしたパスの前に空白が入らない | 本体の決まり（必要なときだけ `'...'` で囲み、後ろに空白 1 つ）。Mod や設定からは変えられない |
-| 別のスペースから戻ると File Explorer のパネルが閉じている | 戻す対象の一覧に入っていないため。直すには `sheet-tabs` まで写す必要があるので、`⌘R` で開き直す |
+| 別のスペースから戻ると File Explorer のパネルが閉じている | 戻す対象の一覧に入っていないため。直すには `sheet-tabs` まで写す必要があるので、`⌘E` → `⌘R` で開き直す（`⌘R` だけだと、前に開いていた Files か Changes が開くことがある） |
