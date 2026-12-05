@@ -20,6 +20,10 @@
 !mods/my-files/**
 # Type stubs Herdr writes into every mod folder; not the owner's.
 mods/my-files/gpui-kit.d.ts
+# File Explorer mod (wiraperdana/herdr-file-explorer@0907b4f, Apache-2.0).
+!mods/file-explorer/
+!mods/file-explorer/**
+mods/file-explorer/gpui-kit.d.ts
 layouts/main.json
 layouts/terminals.json
 layouts/win98.json

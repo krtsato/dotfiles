@@ -1,0 +1,9 @@
+herdr-file-explorer
+Copyright 2026 Wira Perdana
+
+This product includes a modified copy of the "files" mod shipped with the
+Herdr app (https://herdr.dev), licensed under the Apache License, Version 2.0.
+Modifications: rows are native drag sources for their paths, the tree scrolls
+sideways, the git mark sits at the left, files open in the file-viewer mod
+when installed, and a right-click menu, Option-drag move and Finder drop are
+added for managing files.
