@@ -186,6 +186,7 @@ cd ~/.config/herdr-app && herdr-app status >/dev/null && old=$(mktemp -d) && mv 
 ### ブラウザを上げる
 
 最新のリリースへ上げ、組み立て直してから、Herdr 用の Mod 5 つ・skill・専用の Chrome を置き直す。
+`install-browser` は動いているブラウザを終了して開き直すので、ブラウザで書きかけのものがあれば先に済ませる。
 
 ```sh
 cd ~/.local/share/herdr-web-browser &&
@@ -217,6 +218,10 @@ tag=$(gh api repos/MattJColes/herdr-web-browser/releases/latest --jq .tag_name) 
   ./target/release/herdr-web-browser install-desktop &&
   ./target/release/herdr-web-browser install-agents
 ```
+
+Herdr は、ログインシェルの PATH から `herdr-web-browser` を探す。`~/.local/bin` が入っていないと、
+リンクは普段のブラウザで開く。`zsh -lic 'echo $PATH'` に `~/.local/bin` があるかを確かめ、無ければ
+シェルの設定で足す。
 
 どのレイアウトを表示するかは dotfiles に入らない（Herdr が `shared.json` に持つ）。新しい Mac の Herdr は
 標準の `main` で開くので、起動したら my-main に切り替える。切り替えないと、my-main 専用のキー・
