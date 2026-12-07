@@ -118,7 +118,7 @@ Node のリポ（securerc・mdreview）は 2026-10-31 に持ち主の指示で�
 mcp-figjam は 2026-11-13 に持ち主の指示で加えた（一覧は 12 リポになった）。
 mcp-applemusic は 2026-11-23 に持ち主の指示で加えた（一覧は 13 リポになった）。
 mcp-music-knowledge は 2026-11-24 に、持ち主が承認した計画（mcp-music-knowledge #1 の子の課題 #11）に従って加えた（一覧は 14 リポになった）。既定の枝は `master`。自宅 Mac の runner（ラベル `music-knowledge`、`mcp-music-knowledge/actions-runners`）を持ち、`Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）も対象。
-mcp-rekordbox は 2026-12-08 に持ち主の指示で加えた（mcp-rekordbox #4、一覧は 15 リポになった）。**CI もワークフローも持たない**（手元の検証が通ればマージする方針）。版が書かれているのは `go.mod` の `go` 行と `Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）の 2 か所。
+mcp-rekordbox は 2026-12-08 に持ち主の指示で加えた（mcp-rekordbox #4、一覧は 15 リポになった）。**CI もワークフローも持たない**（手元の検証が通ればマージする方針）。版が書かれているのは `go.mod` の `go` 行・`Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）と、golangci-lint の版の記述（`CLAUDE.md` の検証の節と `.golangci.yml` の注記）。golangci-lint は CI の `version:` が無いので、`~/dev/me/mise.toml` の版（手元に入る版）に揃える。
 
 `actions-runners/` と `.worktrees/` は**作業コピーであって正本ではない**ので必ず除外する
 （含めて数えると件数が倍になる）。
