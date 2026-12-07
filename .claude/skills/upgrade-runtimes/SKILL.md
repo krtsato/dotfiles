@@ -163,7 +163,7 @@ grep -rn "runs-on" ~/dev/me/*/.github/workflows/*.y*ml | grep -v actions-runners
 | securerc | GitHub の機械（`ubuntu-latest`）だけ | ワークフローの `node-version`・`package.json` の `engines.node` |
 | mdreview | ワークフローが無い（手元の Docker で動く） | `Dockerfile` の `FROM node:…`・`package.json` の `engines.node` |
 
-**mcp-rekordbox も CI を持たない Go のリポ。** 上げたら `go.mod` の `go` 行と `Dockerfile` の `FROM` を揃え、`make check`（テスト・vet・gofmt・golangci-lint）と `make smoke`（イメージを作り直し、コンテナから本物の rekordbox のライブラリを読む）で確かめる。
+**mcp-rekordbox も CI を持たない Go のリポ。** 上げたら `go.mod` の `go` 行と `Dockerfile` の `FROM` を揃え、`mise x -- make check`（テスト・vet・gofmt・golangci-lint。`mise x` を付けて mise の版の lint を使う）と `make smoke`（イメージを作り直し、コンテナから本物の rekordbox のライブラリを読む）で確かめる。
 
 ### 3. 版を書き換える
 
@@ -181,7 +181,7 @@ grep -rn "runs-on" ~/dev/me/*/.github/workflows/*.y*ml | grep -v actions-runners
 #### golangci-lint も揃える
 
 **Go の修正版を上げただけで、古い lint が標準ライブラリを読めなくなることがある。** Go の版を上げる PR では、lint の版も同じ PR で上げ、
-手元の実行ファイルを CI の `version:` と同じ版にしてから PR にする（CI の無い mcp-rekordbox は、`mise.toml` の版を上げたら上の 3 つの記述も同じ版に書き換える）。手順と、`~/go/bin` の古い版が割り込む故障の直し方は
+手元の実行ファイルを CI の `version:` と同じ版にしてから PR にする（CI の無い mcp-rekordbox は、`mise.toml` と全リポの CI の `version:` を同時に上げる手順 3 の中で、上の 3 つの記述も同じ版に書き換える。mcp-rekordbox だけ別の版にはしない）。手順と、`~/go/bin` の古い版が割り込む故障の直し方は
 [references/golangci-lint.md](references/golangci-lint.md)。
 
 ### 4. runner の PATH を点検する
@@ -258,7 +258,7 @@ Docker の判定の中身と、`docker image prune -a` で一括にしない理�
 - 版を書いている場所が**全部**同じ値になっている（手順 1 の洗い出しで再確認）
 - 自宅 Mac の runner のワークフローを 1 本実際に走らせて成功している（自宅 Mac の runner を持つリポを上げたとき）
 - runner の `.path` に欠落が無く、先頭が shims（同上）
-- CI を持つリポの CI が green（mdreview と mcp-rekordbox は CI が無いので、手順 5 の手元の確かめで代える。mcp-rekordbox は `make check` と `make smoke`）
+- CI を持つリポの CI が green（mdreview と mcp-rekordbox は CI が無いので、手順 5 の手元の確かめで代える。mcp-rekordbox は `mise x -- make check`（mise の版の lint を使うため）と `make smoke`）
 - 手元に、どこにも書かれていない土台イメージが無い
 
 ## 実行チェックリスト
