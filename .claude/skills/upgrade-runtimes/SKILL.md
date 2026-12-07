@@ -1,8 +1,8 @@
 ---
 name: upgrade-runtimes
 description: >-
-  `~/dev/me` 配下の 14 リポ（mcp-tradingview / mcp-invest-knowledge / mcp-mediable /
-  mcp-note / mcp-seeking-alpha / mcp-youtube / mcp-notebooklm / mcp-figjam / mcp-applemusic / mcp-music-knowledge /
+  `~/dev/me` 配下の 15 リポ（mcp-tradingview / mcp-invest-knowledge / mcp-mediable /
+  mcp-note / mcp-seeking-alpha / mcp-youtube / mcp-notebooklm / mcp-figjam / mcp-applemusic / mcp-music-knowledge / mcp-rekordbox /
   trade-moomoo / watcher / securerc / mdreview）で、Go・Python・Node・GitHub Actions のステップ・Docker イメージなど**固定された版を上げる**。あわせて
   自宅 Mac の runner（self-hosted）の PATH を点検する。「Go を上げて」「Python を上げて」
   「actions の版を上げて」「golangci-lint を上げて」「手元と CI で lint の結果が違う」
@@ -13,7 +13,7 @@ description: >-
   の実行ファイル**、スクリプトとワークフローが呼ぶ **Claude のモデル ID**。Docker の名札の点検で見つかった `Makefile` と `*.sh` の `docker build` /
   `docker run` の行も直す。Do NOT use for: 依存ライブラリ
   （`go.mod` の require 行）の更新、アプリのコード変更、runner の新規登録、
-  上の 14 リポ以外のリポの作業。
+  上の 15 リポ以外のリポの作業。
 compatibility: >-
   macOS + Homebrew + mise 環境を前提。`gh` CLI（認証済み）、`go`、`docker`、`rg`（ripgrep）、
   `npx markdownlint-cli2` が要る。Claude のモデルの版上げでは `claude` CLI（ログイン済み）、
@@ -90,7 +90,7 @@ compatibility: >-
 ```bash
 cd ~/dev/me
 for r in mcp-tradingview mcp-invest-knowledge mcp-mediable mcp-note \
-         mcp-seeking-alpha mcp-youtube mcp-notebooklm mcp-figjam mcp-applemusic mcp-music-knowledge trade-moomoo watcher \
+         mcp-seeking-alpha mcp-youtube mcp-notebooklm mcp-figjam mcp-applemusic mcp-music-knowledge mcp-rekordbox trade-moomoo watcher \
          securerc mdreview; do
   echo "== $r"
   grep -rnE "^go |go-version:|python-version:|node-version:|\"node\"[[:space:]]*:|uses: .*@|version: v?[0-9]|^FROM " "$r" \
@@ -118,6 +118,7 @@ Node のリポ（securerc・mdreview）は 2026-10-31 に持ち主の指示で�
 mcp-figjam は 2026-11-13 に持ち主の指示で加えた（一覧は 12 リポになった）。
 mcp-applemusic は 2026-11-23 に持ち主の指示で加えた（一覧は 13 リポになった）。
 mcp-music-knowledge は 2026-11-24 に、持ち主が承認した計画（mcp-music-knowledge #1 の子の課題 #11）に従って加えた（一覧は 14 リポになった）。既定の枝は `master`。自宅 Mac の runner（ラベル `music-knowledge`、`mcp-music-knowledge/actions-runners`）を持ち、`Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）も対象。
+mcp-rekordbox は 2026-12-08 に持ち主の指示で加えた（mcp-rekordbox #4、一覧は 15 リポになった）。**CI もワークフローも持たない**（手元の検証が通ればマージする方針）。版が書かれているのは `go.mod` の `go` 行・`Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）と、golangci-lint の版の記述（`CLAUDE.md` の検証の節・`docs/development.md`・`.golangci.yml` の注記）。golangci-lint は CI の `version:` が無いので、`~/dev/me/mise.toml` の版（手元に入る版）に揃える。上の検索はこれらの記述を拾わないので、別に `grep -n "v2\.[0-9]*\.[0-9]*" mcp-rekordbox/CLAUDE.md mcp-rekordbox/docs/development.md mcp-rekordbox/.golangci.yml` で拾う。
 
 `actions-runners/` と `.worktrees/` は**作業コピーであって正本ではない**ので必ず除外する
 （含めて数えると件数が倍になる）。
@@ -162,6 +163,8 @@ grep -rn "runs-on" ~/dev/me/*/.github/workflows/*.y*ml | grep -v actions-runners
 | securerc | GitHub の機械（`ubuntu-latest`）だけ | ワークフローの `node-version`・`package.json` の `engines.node` |
 | mdreview | ワークフローが無い（手元の Docker で動く） | `Dockerfile` の `FROM node:…`・`package.json` の `engines.node` |
 
+**mcp-rekordbox も CI を持たない Go のリポ。** 上げたら `go.mod` の `go` 行と `Dockerfile` の `FROM` を揃え、`mise x -- make check`（テスト・vet・gofmt・golangci-lint。`mise x` を付けて mise の版の lint を使う）と `make smoke`（イメージを作り直し、コンテナから本物の rekordbox のライブラリを読む）で確かめる。
+
 ### 3. 版を書き換える
 
 **同じ版を指す場所は同時に直す。**
@@ -178,7 +181,7 @@ grep -rn "runs-on" ~/dev/me/*/.github/workflows/*.y*ml | grep -v actions-runners
 #### golangci-lint も揃える
 
 **Go の修正版を上げただけで、古い lint が標準ライブラリを読めなくなることがある。** Go の版を上げる PR では、lint の版も同じ PR で上げ、
-手元の実行ファイルを CI の `version:` と同じ版にしてから PR にする。手順と、`~/go/bin` の古い版が割り込む故障の直し方は
+手元の実行ファイルを CI の `version:` と同じ版にしてから PR にする（CI の無い mcp-rekordbox は、`mise.toml` と全リポの CI の `version:` を同時に上げる手順 3 の中で、上の 3 つの記述も同じ版に書き換える。mcp-rekordbox だけ別の版にはしない）。手順と、`~/go/bin` の古い版が割り込む故障の直し方は
 [references/golangci-lint.md](references/golangci-lint.md)。
 
 ### 4. runner の PATH を点検する
@@ -197,7 +200,7 @@ runner の古い本体・更新用の写し・使っていない Go は、マー
 | Node のビルドとテスト | securerc は `mise x node@<版> -- sh -c 'npm ci && npm run typecheck && npm test'`、mdreview は `mise x node@<版> -- sh -c 'npm ci && npm test'`。上げた先の版で走らせる。**mdreview の `npm run build` は Docker のイメージを作り直す**ので、新しい `FROM node` の確かめはこちらで行い、続けて `npm run start` でサイトが開くことを見る |
 | Docker の土台 | `references/docker-images.md` の手順 4。新しい土台で全 `Dockerfile*` を**名札を付けて**ビルドし、中の道具を動かしてから名札ごと消す。取り込みは**今の土台と同じ日のデータで出力を比べる** |
 | Docker の片付け | `references/docker-images.md` の手順 5・6。名札の無いビルド・`--rm` の無い起動が無いこと、毎日作り直すワークフローに片付けの手順があること、手元の `docker system df` の前後 |
-| lint | **手元で `mise x -- golangci-lint run ./...`**。走らせる前に `mise x -- golangci-lint version` が CI の `version:` と同じことを確かめる。`~/dev/me` 配下で実行する（外では版が決まらず `No version is set`） |
+| lint | **手元で `mise x -- golangci-lint run ./...`**。走らせる前に `mise x -- golangci-lint version` が CI の `version:` と同じことを確かめる（CI の無い mcp-rekordbox は `~/dev/me/mise.toml` の版と照合する）。`~/dev/me` 配下で実行する（外では版が決まらず `No version is set`） |
 | **自宅 Mac の runner の実動作** | ワークフローを 1 本 `workflow_dispatch` で走らせる。**試し実行は途中で止まることがある**ので、どのステップまで到達したかを必ず確認する |
 | runner が新設定を読んだか | run のログから `/usr/bin/xcrun` の警告が消えたこと |
 
@@ -255,7 +258,7 @@ Docker の判定の中身と、`docker image prune -a` で一括にしない理�
 - 版を書いている場所が**全部**同じ値になっている（手順 1 の洗い出しで再確認）
 - 自宅 Mac の runner のワークフローを 1 本実際に走らせて成功している（自宅 Mac の runner を持つリポを上げたとき）
 - runner の `.path` に欠落が無く、先頭が shims（同上）
-- CI を持つリポの CI が green（mdreview は CI が無いので、手順 5 の手元の確かめで代える）
+- CI を持つリポの CI が green（mdreview と mcp-rekordbox は CI が無いので、手順 5 の手元の確かめで代える。mcp-rekordbox は `mise x -- make check`（mise の版の lint を使うため）と `make smoke`）
 - 手元に、どこにも書かれていない土台イメージが無い
 
 ## 実行チェックリスト
@@ -267,7 +270,7 @@ Docker の判定の中身と、`docker image prune -a` で一括にしない理�
 - [ ] `runs-on` で自宅 Mac の runner と GitHub の機械を仕分けた
 - [ ] 版を書き換えた（go.mod / workflows / mise.toml / Dockerfile / lint）
 - [ ] Docker の土台は `references/docker-images.md` の手順で、名札の実在・中の道具・名札の付け方・片付けまで確かめた
-- [ ] **手元の `mise x -- golangci-lint version` が CI の `version:` と一致することを確かめた**（Go のリポを上げたとき）
+- [ ] **手元の `mise x -- golangci-lint version` が CI の `version:`（CI の無い mcp-rekordbox は `~/dev/me/mise.toml`）と一致することを確かめた**（Go のリポを上げたとき）
 - [ ] runner の `.path` を点検した（自宅 Mac の runner を持つリポを上げたとき）
 - [ ] `go build` と `go test` が通る（Go のリポを上げたとき）
 - [ ] `mise x -- go fix -diff ./...` を流し、差分が出たら当てて別のコミットにした（Go のリポを上げたとき）

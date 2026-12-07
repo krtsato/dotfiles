@@ -12,7 +12,7 @@
 | `[self-hosted, macOS, *]` | 自宅 Mac | **`actions/setup-python` は使えない**（後述） |
 
 `watcher`・`mcp-notebooklm`・`mcp-figjam`・`mcp-applemusic`・`securerc` は GitHub の機械だけで動く（自宅 Mac の runner を持たない）。
-`mdreview` はワークフローを持たない。
+`mdreview` と `mcp-rekordbox` はワークフローを持たない。
 
 ## `actions/setup-python` を自宅 Mac の runner に足してはいけない理由
 
