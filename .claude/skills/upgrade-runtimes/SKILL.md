@@ -13,7 +13,7 @@ description: >-
   の実行ファイル**、スクリプトとワークフローが呼ぶ **Claude のモデル ID**。Docker の名札の点検で見つかった `Makefile` と `*.sh` の `docker build` /
   `docker run` の行も直す。Do NOT use for: 依存ライブラリ
   （`go.mod` の require 行）の更新、アプリのコード変更、runner の新規登録、
-  上の 14 リポ以外のリポの作業。
+  上の 15 リポ以外のリポの作業。
 compatibility: >-
   macOS + Homebrew + mise 環境を前提。`gh` CLI（認証済み）、`go`、`docker`、`rg`（ripgrep）、
   `npx markdownlint-cli2` が要る。Claude のモデルの版上げでは `claude` CLI（ログイン済み）、
