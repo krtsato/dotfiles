@@ -118,7 +118,7 @@ Node のリポ（securerc・mdreview）は 2026-10-31 に持ち主の指示で�
 mcp-figjam は 2026-11-13 に持ち主の指示で加えた（一覧は 12 リポになった）。
 mcp-applemusic は 2026-11-23 に持ち主の指示で加えた（一覧は 13 リポになった）。
 mcp-music-knowledge は 2026-11-24 に、持ち主が承認した計画（mcp-music-knowledge #1 の子の課題 #11）に従って加えた（一覧は 14 リポになった）。既定の枝は `master`。自宅 Mac の runner（ラベル `music-knowledge`、`mcp-music-knowledge/actions-runners`）を持ち、`Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）も対象。
-mcp-rekordbox は 2026-12-08 に持ち主の指示で加えた（mcp-rekordbox #4、一覧は 15 リポになった）。**CI もワークフローも持たない**（手元の検証が通ればマージする方針）。版が書かれているのは `go.mod` の `go` 行・`Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）と、golangci-lint の版の記述（`CLAUDE.md` の検証の節と `.golangci.yml` の注記）。golangci-lint は CI の `version:` が無いので、`~/dev/me/mise.toml` の版（手元に入る版）に揃える。
+mcp-rekordbox は 2026-12-08 に持ち主の指示で加えた（mcp-rekordbox #4、一覧は 15 リポになった）。**CI もワークフローも持たない**（手元の検証が通ればマージする方針）。版が書かれているのは `go.mod` の `go` 行・`Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）と、golangci-lint の版の記述（`CLAUDE.md` の検証の節・`docs/development.md`・`.golangci.yml` の注記）。golangci-lint は CI の `version:` が無いので、`~/dev/me/mise.toml` の版（手元に入る版）に揃える。
 
 `actions-runners/` と `.worktrees/` は**作業コピーであって正本ではない**ので必ず除外する
 （含めて数えると件数が倍になる）。
@@ -200,7 +200,7 @@ runner の古い本体・更新用の写し・使っていない Go は、マー
 | Node のビルドとテスト | securerc は `mise x node@<版> -- sh -c 'npm ci && npm run typecheck && npm test'`、mdreview は `mise x node@<版> -- sh -c 'npm ci && npm test'`。上げた先の版で走らせる。**mdreview の `npm run build` は Docker のイメージを作り直す**ので、新しい `FROM node` の確かめはこちらで行い、続けて `npm run start` でサイトが開くことを見る |
 | Docker の土台 | `references/docker-images.md` の手順 4。新しい土台で全 `Dockerfile*` を**名札を付けて**ビルドし、中の道具を動かしてから名札ごと消す。取り込みは**今の土台と同じ日のデータで出力を比べる** |
 | Docker の片付け | `references/docker-images.md` の手順 5・6。名札の無いビルド・`--rm` の無い起動が無いこと、毎日作り直すワークフローに片付けの手順があること、手元の `docker system df` の前後 |
-| lint | **手元で `mise x -- golangci-lint run ./...`**。走らせる前に `mise x -- golangci-lint version` が CI の `version:` と同じことを確かめる。`~/dev/me` 配下で実行する（外では版が決まらず `No version is set`） |
+| lint | **手元で `mise x -- golangci-lint run ./...`**。走らせる前に `mise x -- golangci-lint version` が CI の `version:` と同じことを確かめる（CI の無い mcp-rekordbox は `~/dev/me/mise.toml` の版と照合する）。`~/dev/me` 配下で実行する（外では版が決まらず `No version is set`） |
 | **自宅 Mac の runner の実動作** | ワークフローを 1 本 `workflow_dispatch` で走らせる。**試し実行は途中で止まることがある**ので、どのステップまで到達したかを必ず確認する |
 | runner が新設定を読んだか | run のログから `/usr/bin/xcrun` の警告が消えたこと |
 
@@ -270,7 +270,7 @@ Docker の判定の中身と、`docker image prune -a` で一括にしない理�
 - [ ] `runs-on` で自宅 Mac の runner と GitHub の機械を仕分けた
 - [ ] 版を書き換えた（go.mod / workflows / mise.toml / Dockerfile / lint）
 - [ ] Docker の土台は `references/docker-images.md` の手順で、名札の実在・中の道具・名札の付け方・片付けまで確かめた
-- [ ] **手元の `mise x -- golangci-lint version` が CI の `version:` と一致することを確かめた**（Go のリポを上げたとき）
+- [ ] **手元の `mise x -- golangci-lint version` が CI の `version:`（CI の無い mcp-rekordbox は `~/dev/me/mise.toml`）と一致することを確かめた**（Go のリポを上げたとき）
 - [ ] runner の `.path` を点検した（自宅 Mac の runner を持つリポを上げたとき）
 - [ ] `go build` と `go test` が通る（Go のリポを上げたとき）
 - [ ] `mise x -- go fix -diff ./...` を流し、差分が出たら当てて別のコミットにした（Go のリポを上げたとき）
