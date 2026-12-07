@@ -1,8 +1,8 @@
 ---
 name: upgrade-runtimes
 description: >-
-  `~/dev/me` 配下の 14 リポ（mcp-tradingview / mcp-invest-knowledge / mcp-mediable /
-  mcp-note / mcp-seeking-alpha / mcp-youtube / mcp-notebooklm / mcp-figjam / mcp-applemusic / mcp-music-knowledge /
+  `~/dev/me` 配下の 15 リポ（mcp-tradingview / mcp-invest-knowledge / mcp-mediable /
+  mcp-note / mcp-seeking-alpha / mcp-youtube / mcp-notebooklm / mcp-figjam / mcp-applemusic / mcp-music-knowledge / mcp-rekordbox /
   trade-moomoo / watcher / securerc / mdreview）で、Go・Python・Node・GitHub Actions のステップ・Docker イメージなど**固定された版を上げる**。あわせて
   自宅 Mac の runner（self-hosted）の PATH を点検する。「Go を上げて」「Python を上げて」
   「actions の版を上げて」「golangci-lint を上げて」「手元と CI で lint の結果が違う」
@@ -90,7 +90,7 @@ compatibility: >-
 ```bash
 cd ~/dev/me
 for r in mcp-tradingview mcp-invest-knowledge mcp-mediable mcp-note \
-         mcp-seeking-alpha mcp-youtube mcp-notebooklm mcp-figjam mcp-applemusic mcp-music-knowledge trade-moomoo watcher \
+         mcp-seeking-alpha mcp-youtube mcp-notebooklm mcp-figjam mcp-applemusic mcp-music-knowledge mcp-rekordbox trade-moomoo watcher \
          securerc mdreview; do
   echo "== $r"
   grep -rnE "^go |go-version:|python-version:|node-version:|\"node\"[[:space:]]*:|uses: .*@|version: v?[0-9]|^FROM " "$r" \
@@ -118,6 +118,7 @@ Node のリポ（securerc・mdreview）は 2026-10-31 に持ち主の指示で�
 mcp-figjam は 2026-11-13 に持ち主の指示で加えた（一覧は 12 リポになった）。
 mcp-applemusic は 2026-11-23 に持ち主の指示で加えた（一覧は 13 リポになった）。
 mcp-music-knowledge は 2026-11-24 に、持ち主が承認した計画（mcp-music-knowledge #1 の子の課題 #11）に従って加えた（一覧は 14 リポになった）。既定の枝は `master`。自宅 Mac の runner（ラベル `music-knowledge`、`mcp-music-knowledge/actions-runners`）を持ち、`Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）も対象。
+mcp-rekordbox は 2026-12-08 に持ち主の指示で加えた（mcp-rekordbox #4、一覧は 15 リポになった）。**CI もワークフローも持たない**（手元の検証が通ればマージする方針）。版が書かれているのは `go.mod` の `go` 行と `Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）の 2 か所。
 
 `actions-runners/` と `.worktrees/` は**作業コピーであって正本ではない**ので必ず除外する
 （含めて数えると件数が倍になる）。
@@ -161,6 +162,8 @@ grep -rn "runs-on" ~/dev/me/*/.github/workflows/*.y*ml | grep -v actions-runners
 | --- | --- | --- |
 | securerc | GitHub の機械（`ubuntu-latest`）だけ | ワークフローの `node-version`・`package.json` の `engines.node` |
 | mdreview | ワークフローが無い（手元の Docker で動く） | `Dockerfile` の `FROM node:…`・`package.json` の `engines.node` |
+
+**mcp-rekordbox も CI を持たない Go のリポ。** 上げたら `go.mod` の `go` 行と `Dockerfile` の `FROM` を揃え、`make check`（テスト・vet・gofmt・golangci-lint）と `make smoke`（イメージを作り直し、コンテナから本物の rekordbox のライブラリを読む）で確かめる。
 
 ### 3. 版を書き換える
 
@@ -255,7 +258,7 @@ Docker の判定の中身と、`docker image prune -a` で一括にしない理�
 - 版を書いている場所が**全部**同じ値になっている（手順 1 の洗い出しで再確認）
 - 自宅 Mac の runner のワークフローを 1 本実際に走らせて成功している（自宅 Mac の runner を持つリポを上げたとき）
 - runner の `.path` に欠落が無く、先頭が shims（同上）
-- CI を持つリポの CI が green（mdreview は CI が無いので、手順 5 の手元の確かめで代える）
+- CI を持つリポの CI が green（mdreview と mcp-rekordbox は CI が無いので、手順 5 の手元の確かめで代える。mcp-rekordbox は `make check` と `make smoke`）
 - 手元に、どこにも書かれていない土台イメージが無い
 
 ## 実行チェックリスト
