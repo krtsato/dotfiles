@@ -10,7 +10,7 @@
 
 ## 手元の golangci-lint を CI に揃える
 
-**版は mise が管理する。** `~/dev/me/mise.toml` に書いてあり、CI の `version:` と同じ値にする。
+**版は mise が管理する。** `~/dev/me/mise.toml` に書いてあり、CI の `version:` と同じ値にする。CI の無い mcp-rekordbox には `version:` が無く、`mise.toml` の版がそのまま正本になる（版の記述は `CLAUDE.md`・`docs/development.md`・`.golangci.yml` の注記にあり、同じ値に書き換える）。
 
 ```bash
 grep -rh -A2 'golangci-lint-action' ~/dev/me/*/.github/workflows/*.y*ml | grep 'version:'

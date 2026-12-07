@@ -118,7 +118,7 @@ Node のリポ（securerc・mdreview）は 2026-10-31 に持ち主の指示で�
 mcp-figjam は 2026-11-13 に持ち主の指示で加えた（一覧は 12 リポになった）。
 mcp-applemusic は 2026-11-23 に持ち主の指示で加えた（一覧は 13 リポになった）。
 mcp-music-knowledge は 2026-11-24 に、持ち主が承認した計画（mcp-music-knowledge #1 の子の課題 #11）に従って加えた（一覧は 14 リポになった）。既定の枝は `master`。自宅 Mac の runner（ラベル `music-knowledge`、`mcp-music-knowledge/actions-runners`）を持ち、`Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）も対象。
-mcp-rekordbox は 2026-12-08 に持ち主の指示で加えた（mcp-rekordbox #4、一覧は 15 リポになった）。**CI もワークフローも持たない**（手元の検証が通ればマージする方針）。版が書かれているのは `go.mod` の `go` 行・`Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）と、golangci-lint の版の記述（`CLAUDE.md` の検証の節・`docs/development.md`・`.golangci.yml` の注記）。golangci-lint は CI の `version:` が無いので、`~/dev/me/mise.toml` の版（手元に入る版）に揃える。
+mcp-rekordbox は 2026-12-08 に持ち主の指示で加えた（mcp-rekordbox #4、一覧は 15 リポになった）。**CI もワークフローも持たない**（手元の検証が通ればマージする方針）。版が書かれているのは `go.mod` の `go` 行・`Dockerfile` の `FROM`（`golang:<版>-trixie` と distroless）と、golangci-lint の版の記述（`CLAUDE.md` の検証の節・`docs/development.md`・`.golangci.yml` の注記）。golangci-lint は CI の `version:` が無いので、`~/dev/me/mise.toml` の版（手元に入る版）に揃える。上の検索はこれらの記述を拾わないので、別に `grep -n "v2\.[0-9]*\.[0-9]*" mcp-rekordbox/CLAUDE.md mcp-rekordbox/docs/development.md mcp-rekordbox/.golangci.yml` で拾う。
 
 `actions-runners/` と `.worktrees/` は**作業コピーであって正本ではない**ので必ず除外する
 （含めて数えると件数が倍になる）。
@@ -181,7 +181,7 @@ grep -rn "runs-on" ~/dev/me/*/.github/workflows/*.y*ml | grep -v actions-runners
 #### golangci-lint も揃える
 
 **Go の修正版を上げただけで、古い lint が標準ライブラリを読めなくなることがある。** Go の版を上げる PR では、lint の版も同じ PR で上げ、
-手元の実行ファイルを CI の `version:` と同じ版にしてから PR にする。手順と、`~/go/bin` の古い版が割り込む故障の直し方は
+手元の実行ファイルを CI の `version:` と同じ版にしてから PR にする（CI の無い mcp-rekordbox は、`mise.toml` の版を上げたら上の 3 つの記述も同じ版に書き換える）。手順と、`~/go/bin` の古い版が割り込む故障の直し方は
 [references/golangci-lint.md](references/golangci-lint.md)。
 
 ### 4. runner の PATH を点検する
