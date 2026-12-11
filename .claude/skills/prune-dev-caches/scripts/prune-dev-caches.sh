@@ -288,11 +288,13 @@ if want runner; then
         local lb le x
         lb=$(vername bin); le=$(vername externals)
         if [ -n "$lb" ] && [ -n "$le" ] && [ -d "$d/$lb" ] && [ -d "$d/$le" ] \
+           && [ ! -L "$d/$lb" ] && [ ! -L "$d/$le" ] \
            && [ "$(newest bin)" = "$lb" ] && [ "$(newest externals)" = "$le" ]; then
           echo "linked $lb $le"; return
         fi
         if [ -L "$d/bin" ] || [ -L "$d/externals" ]; then echo unknown; return; fi
-        if [ -d "$d/bin" ] && [ -d "$d/externals" ]; then
+        # _work/_update means a first self-update has begun; not fresh any more.
+        if [ -d "$d/bin" ] && [ -d "$d/externals" ] && [ ! -e "$d/_work/_update" ]; then
           for x in "$d"/bin.* "$d"/externals.*; do [ -e "$x" ] && { echo unknown; return; }; done
           echo fresh; return
         fi
@@ -305,7 +307,11 @@ if want runner; then
         linked*)
           read -r _ b e <<<"$lay"
           for o in "$d"/bin.* "$d"/externals.*; do
-            case ${o##*/} in "$b" | "$e") ;; *) targets+=("$o") ;; esac
+            n=${o##*/}; v=${n#*.}
+            # Only real version directories are removed; anything else is kept.
+            case $v in '' | *[!0-9.]*) continue ;; esac
+            [ -d "$o" ] && [ ! -L "$o" ] || continue
+            case $n in "$b" | "$e") ;; *) targets+=("$o") ;; esac
           done
           [ -d "$d/_work/_update" ] && targets+=("$d/_work/_update") ;;
         # _work/_update is left alone for a fresh runner: in that layout it can
