@@ -305,7 +305,9 @@ if want runner; then
       lay=$(layout)
       case $lay in
         linked*)
-          read -r _ b e <<<"$lay"
+          # Split without a here-string: bash 3.2 backs <<< with a temp file, and a
+          # failed read would leave the previous runner's names in b and e.
+          r=${lay#linked }; b=${r%% *}; e=${r#* }
           for o in "$d"/bin.* "$d"/externals.*; do
             n=${o##*/}; v=${n#*.}
             # Only real version directories are removed; anything else is kept.
