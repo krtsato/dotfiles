@@ -276,14 +276,23 @@ if want runner; then
       # (bin/externals are the unpacked originals and no bin.*/externals.* exist,
       # so no old version exists), and "unknown" otherwise. Called before and
       # after stopping the service so both checks use the same rules.
+      # A link counts only when it points straight at "$d/<kind>.<digits and dots>"
+      # (absolute, as the runner writes it, or relative); anything else, such as
+      # a nested path or a name with spaces, is unknown.
+      vername() {
+        local t n; t=$(readlink "$d/$1"); n=${t##*/}
+        case ${n#"$1".} in '' | *[!0-9.]*) return ;; esac
+        [ "$n" != "${n#"$1".}" ] && { [ "$t" = "$d/$n" ] || [ "$t" = "$n" ]; } && echo "$n"
+      }
       layout() {
         local lb le x
-        lb=$(basename "$(readlink "$d/bin")"); le=$(basename "$(readlink "$d/externals")")
+        lb=$(vername bin); le=$(vername externals)
         if [ -n "$lb" ] && [ -n "$le" ] && [ -d "$d/$lb" ] && [ -d "$d/$le" ] \
            && [ "$(newest bin)" = "$lb" ] && [ "$(newest externals)" = "$le" ]; then
           echo "linked $lb $le"; return
         fi
-        if [ -z "$lb" ] && [ -z "$le" ] && [ -d "$d/bin" ] && [ -d "$d/externals" ]; then
+        if [ -L "$d/bin" ] || [ -L "$d/externals" ]; then echo unknown; return; fi
+        if [ -d "$d/bin" ] && [ -d "$d/externals" ]; then
           for x in "$d"/bin.* "$d"/externals.*; do [ -e "$x" ] && { echo unknown; return; }; done
           echo fresh; return
         fi
