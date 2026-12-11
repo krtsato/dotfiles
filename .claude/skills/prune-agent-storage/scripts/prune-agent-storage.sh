@@ -19,16 +19,24 @@
 # Never in scope: plans (cleaned automatically), memory/, jobs/, daemon/,
 # plugins/, and session logs.
 #
+# Codex is the exception to "never by age": Codex keeps every session file
+# (~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl) forever and has no automatic
+# cleanup. Kind codex-sessions takes the files not written to for
+# cleanupPeriodDays (the same window Claude Code uses) and not held open by any
+# process. archived_sessions/ and Codex's databases are never touched; the
+# databases keep a row per moved session until Codex itself drops it.
+#
 # These trees live inside a git repository but .claude/.gitignore excludes them,
 # so deletions cannot be undone from history. Hence: listing is the default,
 # --apply moves to the macOS Trash, and only --purge deletes outright.
 set -euo pipefail
 
 CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
+CODEX_DIR="${CODEX_DIR:-$HOME/.codex}"
 MODE=list
 TARGETS=all
 
-ALL_KINDS="subagents tool-results file-history"
+ALL_KINDS="subagents tool-results file-history codex-sessions"
 
 usage() {
 	cat <<'EOF'
@@ -43,6 +51,8 @@ Usage: prune-agent-storage.sh [--only KIND] [--apply | --purge]
   subagents      subagent transcripts of a session with no log
   tool-results   files fetched by tools, of a session with no log
   file-history   pre-edit snapshots of a session with no log
+  codex-sessions Codex session files not written to for cleanupPeriodDays
+                 and not open in any process (Codex never cleans these)
 
 A session is a leftover when projects/*/<session>.jsonl exists nowhere.
 Sessions whose log is alive are never touched, however old their files are.
@@ -54,6 +64,7 @@ Never touched: plans/, memory/, jobs/, daemon/, plugins/, and session logs.
 
 Environment:
   CLAUDE_DIR    Root to scan. Default: ~/.claude
+  CODEX_DIR     Codex root for codex-sessions. Default: ~/.codex
   TRASH_DIR     Where --apply moves files. Default: ~/.Trash
 EOF
 }
@@ -113,12 +124,13 @@ wants() { [ "$TARGETS" = all ] || [ "$TARGETS" = "$1" ]; }
 # otherwise look the same as "no leftovers there".
 find_errors="$(mktemp)"
 live_ids="$(mktemp)"
+codex_open="$(mktemp)"
 on_exit() {
 	local rc=$?
 	if [ "$rc" -eq 0 ] && [ -s "$find_errors" ]; then
 		rc=1
 	fi
-	rm -f "$find_errors" "$live_ids"
+	rm -f "$find_errors" "$live_ids" "$codex_open"
 	exit "$rc"
 }
 trap on_exit EXIT
@@ -204,6 +216,40 @@ while [ "$i" -lt "${#units[@]}" ]; do
 	i=$((i + 1))
 done
 
+# Codex session files. The directory is resolved once so that lsof's real
+# paths (~/.codex may be a symlink) compare equal.
+codex_sessions=""
+# Codex sessions are resumable conversations, not leftovers: deleting them for
+# good needs an explicit --only codex-sessions. A plain --purge skips them.
+codex_purge_skipped=0
+if [ "$MODE" = purge ] && [ "$TARGETS" = all ]; then
+	codex_purge_skipped=1
+elif wants codex-sessions && [ -L "$CODEX_DIR/sessions" ]; then
+	# CODEX_DIR itself may be a link (dotfiles), but sessions/ must be the real
+	# directory: a link could lead the scan into archived_sessions or elsewhere.
+	echo "$CODEX_DIR/sessions is a symlink; Codex sessions were not checked" >>"$find_errors"
+elif wants codex-sessions && [ -d "$CODEX_DIR/sessions" ]; then
+	codex_sessions="$(cd "$CODEX_DIR/sessions" && pwd -P)"
+	# One lsof over every process is far cheaper than one per file. lsof's exit
+	# status is unreliable (1 when some process is unreadable), so success means
+	# "it listed something". If it listed nothing, nothing is taken: an open
+	# file could not be told apart. No match in the listing is the normal case.
+	lsof -nP -Fn 2>/dev/null | sed -n 's/^n//p' >"$codex_open" || true
+	if [ -s "$codex_open" ]; then
+		/usr/bin/grep -F -- "$codex_sessions/" "$codex_open" | sort -u >"$codex_open.hits" || true
+		mv "$codex_open.hits" "$codex_open"
+		while IFS= read -r -d '' f; do
+			/usr/bin/grep -Fxq -- "$f" "$codex_open" && continue
+			candidates+=("$f")
+			kinds+=(codex-sessions)
+		# Only the YYYY/MM/DD/ layout Codex writes; anything else is left alone.
+		done < <(/usr/bin/find "$codex_sessions" -mindepth 4 -maxdepth 4 -type f -name 'rollout-*.jsonl' \
+			-path "$codex_sessions/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9]/*" -mtime "+$period" -print0 2>>"$find_errors" | sort -z)
+	else
+		echo "lsof could not list open files; Codex sessions were not checked" >>"$find_errors"
+	fi
+fi
+
 if [ -s "$find_errors" ]; then
 	report_errors
 fi
@@ -215,6 +261,11 @@ done
 
 echo "対象ディレクトリ: $CLAUDE_DIR"
 echo "判定: 会話の記録（projects/*/<session>.jsonl）がどこにも無い session の分だけを取り残しとみなす"
+if [ "$codex_purge_skipped" = 1 ]; then
+	echo "Codex の会話は、完全に消すときは --only codex-sessions を付けたときだけ対象にします（今回は対象外）"
+elif wants codex-sessions; then
+	echo "判定（Codex）: $CODEX_DIR/sessions の会話のうち、${period} 日より長く書き込まれず、どのプログラムも開いていないもの"
+fi
 echo "対象の種類: $TARGETS"
 echo "該当: ${#candidates[@]} 件 / $((total_bytes / 1024 / 1024)) MB"
 echo
@@ -242,7 +293,7 @@ else
 fi
 echo
 
-if [ "${#units[@]}" -eq 0 ]; then
+if [ "${#units[@]}" -eq 0 ] && [ "${#candidates[@]}" -eq 0 ]; then
 	echo "片付けたファイル数: 0"
 	echo
 	echo "取り残されたファイルはありません。"
@@ -267,6 +318,7 @@ for kind in $ALL_KINDS; do
 		fi
 		i=$((i + 1))
 	done
+	[ "$kind" = codex-sessions ] && s=$n
 	[ "$s" -gt 0 ] && printf '%-14s %5s session  %6s 件  %6s MB\n' "$kind" "$s" "$n" "$((b / 1024 / 1024))"
 done
 echo
@@ -287,6 +339,7 @@ for line in ${sorted+"${sorted[@]}"}; do
 	m="${line%%$'\t'*}"
 	p="${line#*$'\t'}"
 	rel="${p#"$CLAUDE_DIR"/}"
+	case "$p" in "$codex_sessions"/*) [ -n "$codex_sessions" ] && rel="codex/sessions/${p#"$codex_sessions"/}" ;; esac
 	printf '%s  %8s bytes  %s\n' "$(date -r "$m" '+%Y-%m-%d')" "$(stat -f '%z' "$p")" "$rel"
 	shown=$((shown + 1))
 done
@@ -331,6 +384,20 @@ fi
 # gets a transcript partway through the run is spared from that point on.
 skip_file() {
 	local s t
+	# Codex: spare a file written to, or opened, since the listing.
+	if [ -n "$codex_sessions" ]; then
+		case "$1" in
+		"$codex_sessions"/*)
+			if [ ! -f "$1" ] || [ -L "$1" ] ||
+				[ -z "$(find "$1" -maxdepth 0 -type f -mtime "+$period" -print 2>/dev/null)" ] ||
+				lsof -t -- "$1" >/dev/null 2>&1; then
+				echo "途中で更新された、または開かれた Codex の会話なので残します: ${1##*/}"
+				return 0
+			fi
+			return 1
+			;;
+		esac
+	fi
 	s="$(sid_of "${1#"$CLAUDE_DIR"/}")"
 	case "$kept_sids" in *" $s "*) return 0 ;; esac
 	for t in "$CLAUDE_DIR"/projects/*/"$s".jsonl; do
@@ -344,15 +411,24 @@ skip_file() {
 }
 
 removed=0
+codex_done=()
 if [ "$MODE" = apply ]; then
 	dest="${TRASH_DIR:-$HOME/.Trash}/agent-prune-$(date '+%Y%m%d-%H%M%S')"
 	for f in ${candidates+"${candidates[@]}"}; do
 		skip_file "$f" && continue
 		# Keep the original layout so a restore is unambiguous.
 		rel="${f#"$CLAUDE_DIR"/}"
+		case "$f" in "$codex_sessions"/*) [ -n "$codex_sessions" ] && rel="codex/sessions/${f#"$codex_sessions"/}" ;; esac
 		mkdir -p "$dest/$(dirname "$rel")"
-		mv "$f" "$dest/$rel"
+		# -n: never overwrite something already in the Trash (another run in
+		# the same second); the file then stays where it was.
+		mv -n "$f" "$dest/$rel"
+		if [ -e "$f" ]; then
+			echo "ゴミ箱に同じ名前があるため残します: $rel"
+			continue
+		fi
 		removed=$((removed + 1))
+		case "$f" in "$codex_sessions"/*) [ -n "$codex_sessions" ] && codex_done+=("$f") ;; esac
 	done
 	echo "移動先: $dest"
 else
@@ -360,6 +436,7 @@ else
 		skip_file "$f" && continue
 		rm -f "$f"
 		removed=$((removed + 1))
+		case "$f" in "$codex_sessions"/*) [ -n "$codex_sessions" ] && codex_done+=("$f") ;; esac
 	done
 fi
 
@@ -373,5 +450,16 @@ for d in ${units[@]+"${units[@]}"}; do
 	esac
 done
 
+# Codex keeps sessions in sessions/YYYY/MM/DD/; drop the day, month and year
+# directories this run emptied (rmdir refuses non-empty ones). Directories that
+# were empty before, and the sessions root, are not touched.
+for f in ${codex_done[@]+"${codex_done[@]}"}; do
+	day="${f%/*}"
+	rmdir "$day" 2>/dev/null && rmdir "${day%/*}" 2>/dev/null && rmdir "${day%/*/*}" 2>/dev/null || true
+done
+
 echo "片付けたファイル数: ${removed}"
 echo "解放した容量: $((total_bytes / 1024 / 1024)) MB"
+if [ "$MODE" = apply ]; then
+	echo "（ゴミ箱を空にするまで、ディスクの空きは増えません）"
+fi
