@@ -266,10 +266,9 @@ if want runner; then
       name=$(jq -r .agentName "$meta"); slug=$(jq -r .gitHubUrl "$meta" | sed -E 's#^https://github.com/##; s#/$##')
       repo=$DEV_ROOT/${slug#*/}
       busy=$(gh api "repos/$slug/actions/runners" --jq ".runners[] | select(.name == \"$name\") | .busy" 2>/dev/null)
-      if [ "$busy" != false ] || pgrep -f "$d/bin[^ ]*/Runner.Worker" >/dev/null; then
+      if [ "$busy" != false ] || running -f "$d/bin[^ ]*/Runner.Worker"; then
         skip "$name: busy or unknown (gh said '${busy:-nothing}')"; continue
       fi
-      b=$(basename "$(readlink "$d/bin")"); e=$(basename "$(readlink "$d/externals")")
       targets=()
       newest() { printf '%s\n' "$d"/"$1".* | sed 's#.*/##' | sort -V | tail -n 1; }
       # layout prints "linked <bin> <externals>" when bin/externals link to the
@@ -290,9 +289,12 @@ if want runner; then
         fi
         echo unknown
       }
+      # Read the layout once; the kept names and the post-stop comparison both
+      # come from this single reading, so a link switch in between is caught.
       lay=$(layout)
       case $lay in
         linked*)
+          read -r _ b e <<<"$lay"
           for o in "$d"/bin.* "$d"/externals.*; do
             case ${o##*/} in "$b" | "$e") ;; *) targets+=("$o") ;; esac
           done
@@ -300,7 +302,7 @@ if want runner; then
         # _work/_update is left alone for a fresh runner: in that layout it can
         # only mean a first self-update is in progress.
         fresh) ;;
-        *) skip "$name: bin/externals links are unreadable or a newer version is unpacked" ;;
+        *) skip "$name: bin/externals links are unreadable or a newer version is unpacked"; continue ;;
       esac
       # Go versions: keep exactly what the workflows pin; any range, matrix or
       # go-version-file makes the needed set unknown, so keep everything.
@@ -323,7 +325,7 @@ if want runner; then
         (cd "$d" && ./svc.sh stop >/dev/null) || { skip "$name: svc.sh stop failed"; continue; }
         # Re-check once stopped: a job or a self-update may have begun after the
         # checks above. Anything different means the list is stale; remove nothing.
-        if pgrep -f "$d/bin[^ ]*/Runner.Worker" >/dev/null \
+        if running -f "$d/bin[^ ]*/Runner.Worker" \
            || [ "$(layout)" != "$lay" ]; then
           skip "$name: changed while stopping; nothing removed"
           (cd "$d" && ./svc.sh start >/dev/null) || skip "$name: svc.sh start failed; start it by hand"
