@@ -233,7 +233,9 @@ if wants codex-sessions && [ -d "$CODEX_DIR/sessions" ]; then
 			/usr/bin/grep -Fxq -- "$f" "$codex_open" && continue
 			candidates+=("$f")
 			kinds+=(codex-sessions)
-		done < <(/usr/bin/find "$codex_sessions" -type f -name 'rollout-*.jsonl' -mtime "+$period" -print0 2>>"$find_errors" | sort -z)
+		# Only the YYYY/MM/DD/ layout Codex writes; anything else is left alone.
+		done < <(/usr/bin/find "$codex_sessions" -mindepth 4 -maxdepth 4 -type f -name 'rollout-*.jsonl' \
+			-path "$codex_sessions/[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9]/*" -mtime "+$period" -print0 2>>"$find_errors" | sort -z)
 	else
 		echo "lsof could not list open files; Codex sessions were not checked" >>"$find_errors"
 	fi
@@ -397,6 +399,7 @@ skip_file() {
 }
 
 removed=0
+codex_done=()
 if [ "$MODE" = apply ]; then
 	dest="${TRASH_DIR:-$HOME/.Trash}/agent-prune-$(date '+%Y%m%d-%H%M%S')"
 	for f in ${candidates+"${candidates[@]}"}; do
@@ -407,6 +410,7 @@ if [ "$MODE" = apply ]; then
 		mkdir -p "$dest/$(dirname "$rel")"
 		mv "$f" "$dest/$rel"
 		removed=$((removed + 1))
+		case "$f" in "$codex_sessions"/*) [ -n "$codex_sessions" ] && codex_done+=("$f") ;; esac
 	done
 	echo "移動先: $dest"
 else
@@ -414,6 +418,7 @@ else
 		skip_file "$f" && continue
 		rm -f "$f"
 		removed=$((removed + 1))
+		case "$f" in "$codex_sessions"/*) [ -n "$codex_sessions" ] && codex_done+=("$f") ;; esac
 	done
 fi
 
@@ -428,10 +433,12 @@ for d in ${units[@]+"${units[@]}"}; do
 done
 
 # Codex keeps sessions in sessions/YYYY/MM/DD/; drop the day, month and year
-# directories that are now empty. The sessions root itself stays.
-if [ -n "$codex_sessions" ]; then
-	find "$codex_sessions" -mindepth 1 -depth -type d -empty -delete 2>/dev/null || true
-fi
+# directories this run emptied (rmdir refuses non-empty ones). Directories that
+# were empty before, and the sessions root, are not touched.
+for f in ${codex_done[@]+"${codex_done[@]}"}; do
+	day="${f%/*}"
+	rmdir "$day" 2>/dev/null && rmdir "${day%/*}" 2>/dev/null && rmdir "${day%/*/*}" 2>/dev/null || true
+done
 
 echo "片付けたファイル数: ${removed}"
 echo "解放した容量: $((total_bytes / 1024 / 1024)) MB"
