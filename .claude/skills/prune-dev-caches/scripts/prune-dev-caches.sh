@@ -278,6 +278,12 @@ if want runner; then
           case ${o##*/} in "$b" | "$e") ;; *) targets+=("$o") ;; esac
         done
         [ -d "$d/_work/_update" ] && targets+=("$d/_work/_update")
+      elif [ -z "$b" ] && [ -z "$e" ] && [ -d "$d/bin" ] && [ -d "$d/externals" ] \
+           && ! compgen -G "$d/bin.*" >/dev/null && ! compgen -G "$d/externals.*" >/dev/null; then
+        # Never self-updated: bin/externals are the unpacked originals, not links,
+        # so no old version exists. _work/_update is left alone here, since in this
+        # layout it can only mean a first self-update is in progress.
+        :
       else
         skip "$name: bin/externals links are unreadable or a newer version is unpacked"
       fi
