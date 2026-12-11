@@ -6,10 +6,13 @@ description: >-
   session の `file-history/<session>/` と `projects/<p>/<session>/{subagents,tool-results}/`。
   続いている会話のものは巻き戻しに要るので触らない。ファイルの古さでは判断しない。
   期限切れの会話の記録が残っていれば警告して `/status` の確認を促す。
+  あわせて、Codex の会話の記録 (`~/.codex/sessions/**/rollout-*.jsonl`) のうち `cleanupPeriodDays` より
+  長く書き込まれず、どのプログラムも開いていないものをゴミ箱へ移す (Codex には自動の片付けが無いため)。
   "file-history が溜まってないか" / "取り残しを片付けて" / "残骸を消して" / "容量を空けたい" /
-  "自動の片付けが効いているか" / "保存領域が重い" のようなリクエストで使用。
+  "自動の片付けが効いているか" / "保存領域が重い" / "Codex の履歴を片付けて" のようなリクエストで使用。
   片付ける前に必ず一覧を出し、既定ではゴミ箱へ移して復元できる状態を保つ。
-  Do NOT use for: 会話の記録そのものの片付け (自動で消える)、plans の片付け (自動で消える)、
+  Do NOT use for: Claude の会話の記録そのものの片付け (自動で消える)、plans の片付け (自動で消える)、
+  Codex の隠した会話 (`archived_sessions`)・データベース・設定の片付け、
   memory・jobs・daemon・plugins の片付け、特定ファイルを名指しでの片付け、
   プロジェクト単位でまとめて消す操作 (`claude purge` を使う)、ゴミ箱を空にする操作。
 compatibility: >-
@@ -27,6 +30,9 @@ allowed-tools: Bash(~/.claude/skills/prune-agent-storage/scripts/prune-agent-sto
 `file-history/<session>/` は、その会話の巻き戻し点そのもの。古くても消すと巻き戻しが壊れる。
 だから**ファイルの古さでは判断せず、session 単位で判断する。**
 
+**例外は Codex の会話の記録だけ。** Codex は会話の記録を自分では消さないので、Claude と同じ
+`cleanupPeriodDays` の日数を過ぎて書き込まれていないものを、このスキルがゴミ箱へ移す。
+
 | 場所 | 扱い |
 | --- | --- |
 | 会話の記録が残っている session の `file-history`・`subagents`・`tool-results` | **触らない**。公式の仕様どおり、記録が期限切れになったとき自動で一緒に消える |
@@ -34,6 +40,8 @@ allowed-tools: Bash(~/.claude/skills/prune-agent-storage/scripts/prune-agent-sto
 | `plans/` | 自動で消える。対象外 |
 | `memory/`・`jobs/`・`daemon/`・`plugins/` | Claude Code が消さない。**このスキルも消さない** |
 | 会話の記録そのもの | 自動で消える。**消さずに、期限切れが残っていれば警告だけ**出す |
+| Codex の会話の記録 (`~/.codex/sessions/`) | Codex は消さない。**日数を過ぎ、どのプログラムも開いていないものを移す** |
+| Codex の隠した会話 (`archived_sessions/`)・データベース・設定 | **触らない** |
 
 **消すと履歴から戻せない。** これらの木は git リポジトリ内にあるが `.claude/.gitignore` が除外している。だから既定は一覧のみで、`--apply` はゴミ箱へ移すだけ。`--purge` を使うのは利用者が明示的に求めたときに限る。
 
@@ -96,9 +104,20 @@ allowed-tools: Bash(~/.claude/skills/prune-agent-storage/scripts/prune-agent-sto
 | `file-history` | `file-history/<session>/` | 編集前のファイルの退避 (巻き戻し用) |
 | `subagents` | `projects/<p>/<session>/subagents/` | subagent ごとの記録 |
 | `tool-results` | `projects/<p>/<session>/tool-results/` | ツールが取得した `.json` / `.pdf` / 画像 |
+| `codex-sessions` | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | Codex の会話ごとの記録 (`CODEX_DIR` で差し替えられる) |
 
-**判定は 1 つだけ。** その session の会話の記録 `projects/*/<session>.jsonl` が、どの `projects` 配下にも無ければ取り残し。
+**Claude の 3 種類の判定は 1 つだけ。** その session の会話の記録 `projects/*/<session>.jsonl` が、どの `projects` 配下にも無ければ取り残し。
 この確認が途中で失敗したら (読めないフォルダがある)、全 session が取り残しに見えてしまうので、判定せずに非 0 で終わる。
+
+**Codex の判定は 2 つ。** 最後の書き込みから `cleanupPeriodDays` (既定 30 日) を過ぎていること、どのプログラムも開いていないこと。
+開いているかは全プロセスを 1 回の `lsof` で調べる。一覧が取れなければ Codex の分は対象にせず、非 0 で終わる。
+移す直前にも、書き込まれていないこと・開かれていないことを 1 件ずつ確かめ直す。
+
+| 移した後 | 中身 |
+| --- | --- |
+| Codex の再開の一覧 | 一覧用のデータベースに行が残るので、移した会話も一覧には出る。開こうとしても中身が無い |
+| 戻し方 | ゴミ箱の `codex/sessions/...` を `~/.codex/sessions/...` へ戻し、`codex resume <番号>` などで再開する。Codex が記録を読み直す (2026-12-11 に試しの会話で確認) |
+| ディスクの空き | **ゴミ箱を空にするまで増えない** |
 
 ## 使い方
 
@@ -111,7 +130,7 @@ allowed-tools: Bash(~/.claude/skills/prune-agent-storage/scripts/prune-agent-sto
 | なし | **一覧だけ出す。何も片付けない** |
 | `--apply` | ゴミ箱へ移す。`~/.Trash/agent-prune-<日時>/` に**元の階層を保って**入る |
 | `--purge` | 完全に消す。**取り消せない** |
-| `--only KIND` | 1 種類だけに絞る。`subagents` / `tool-results` / `file-history` |
+| `--only KIND` | 1 種類だけに絞る。`subagents` / `tool-results` / `file-history` / `codex-sessions` |
 
 迷ったら `--apply` を選ぶ。ゴミ箱に入れておけば戻せるため、`--purge` は既定の選択肢にしない。
 
@@ -227,6 +246,13 @@ file-history       2 session       3 件       0 MB
 **取り残しは会話の記録の有無だけで決まる。** 会話の記録を手で消した session や、別の場所へ動かした session のデータも取り残しに入る。動かしたものがあれば、先に戻す。
 
 **空になったディレクトリは取り除かれる。** 移動後、中身が無くなった階層は取り除く。続いている会話の階層と根は残す。
+Codex の日付の階層 (`sessions/YYYY/MM/DD/`) も、空になれば取り除く。`sessions/` 自体は残す。
+
+**Codex の会話は自動の `codex exec` で急に増える。** レビューなどで流す `codex exec` も 1 回ごとに会話を 1 件残す。
+2026-12-11 時点で 5,702 件・3.8 GB、直近 2 日で 100 件増えていた。
+
+**Codex の記録はデータベースにも残る。** `codex delete` は会話のファイルとデータベースの両方から消すが、1 件約 5 秒かかる
+(3,700 件で約 5 時間)。このスキルはファイルだけを移し、データベースの行は残す。
 
 ## Troubleshooting
 
@@ -242,7 +268,7 @@ file-history       2 session       3 件       0 MB
 2. 指す先が存在しない場合は dotfiles の配置をやり直す
 3. 検証中であれば `CLAUDE_DIR` に渡したパスの綴りを確認する
 
-### Error: "--only must be one of: subagents tool-results file-history"
+### Error: "--only must be one of: subagents tool-results file-history codex-sessions"
 
 **Cause**: 種類名の綴り違い。`plans` は対象から外れた。`tool-result` のような単数形も通らない。
 
