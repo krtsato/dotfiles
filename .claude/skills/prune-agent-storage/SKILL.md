@@ -129,7 +129,7 @@ allowed-tools: Bash(~/.claude/skills/prune-agent-storage/scripts/prune-agent-sto
 | --- | --- |
 | なし | **一覧だけ出す。何も片付けない** |
 | `--apply` | ゴミ箱へ移す。`~/.Trash/agent-prune-<日時>/` に**元の階層を保って**入る |
-| `--purge` | 完全に消す。**取り消せない** |
+| `--purge` | 完全に消す。**取り消せない**。Codex の会話は `--only codex-sessions` を付けたときだけ消す (何も指定しない `--purge` では外す) |
 | `--only KIND` | 1 種類だけに絞る。`subagents` / `tool-results` / `file-history` / `codex-sessions` |
 
 迷ったら `--apply` を選ぶ。ゴミ箱に入れておけば戻せるため、`--purge` は既定の選択肢にしない。

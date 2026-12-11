@@ -219,7 +219,12 @@ done
 # Codex session files. The directory is resolved once so that lsof's real
 # paths (~/.codex may be a symlink) compare equal.
 codex_sessions=""
-if wants codex-sessions && [ -d "$CODEX_DIR/sessions" ]; then
+# Codex sessions are resumable conversations, not leftovers: deleting them for
+# good needs an explicit --only codex-sessions. A plain --purge skips them.
+codex_purge_skipped=0
+if [ "$MODE" = purge ] && [ "$TARGETS" = all ]; then
+	codex_purge_skipped=1
+elif wants codex-sessions && [ -d "$CODEX_DIR/sessions" ]; then
 	codex_sessions="$(cd "$CODEX_DIR/sessions" && pwd -P)"
 	# One lsof over every process is far cheaper than one per file. lsof's exit
 	# status is unreliable (1 when some process is unreadable), so success means
@@ -252,7 +257,9 @@ done
 
 echo "対象ディレクトリ: $CLAUDE_DIR"
 echo "判定: 会話の記録（projects/*/<session>.jsonl）がどこにも無い session の分だけを取り残しとみなす"
-if wants codex-sessions; then
+if [ "$codex_purge_skipped" = 1 ]; then
+	echo "Codex の会話は、完全に消すときは --only codex-sessions を付けたときだけ対象にします（今回は対象外）"
+elif wants codex-sessions; then
 	echo "判定（Codex）: $CODEX_DIR/sessions の会話のうち、${period} 日より長く書き込まれず、どのプログラムも開いていないもの"
 fi
 echo "対象の種類: $TARGETS"
@@ -377,7 +384,8 @@ skip_file() {
 	if [ -n "$codex_sessions" ]; then
 		case "$1" in
 		"$codex_sessions"/*)
-			if [ -z "$(find "$1" -mtime "+$period" -print 2>/dev/null)" ] ||
+			if [ ! -f "$1" ] || [ -L "$1" ] ||
+				[ -z "$(find "$1" -maxdepth 0 -type f -mtime "+$period" -print 2>/dev/null)" ] ||
 				lsof -t -- "$1" >/dev/null 2>&1; then
 				echo "途中で更新された、または開かれた Codex の会話なので残します: ${1##*/}"
 				return 0
