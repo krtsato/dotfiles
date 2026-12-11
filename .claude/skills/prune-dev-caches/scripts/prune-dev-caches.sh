@@ -272,21 +272,36 @@ if want runner; then
       b=$(basename "$(readlink "$d/bin")"); e=$(basename "$(readlink "$d/externals")")
       targets=()
       newest() { printf '%s\n' "$d"/"$1".* | sed 's#.*/##' | sort -V | tail -n 1; }
-      if [ -n "$b" ] && [ -n "$e" ] && [ -d "$d/$b" ] && [ -d "$d/$e" ] \
-         && [ "$(newest bin)" = "$b" ] && [ "$(newest externals)" = "$e" ]; then
-        for o in "$d"/bin.* "$d"/externals.*; do
-          case ${o##*/} in "$b" | "$e") ;; *) targets+=("$o") ;; esac
-        done
-        [ -d "$d/_work/_update" ] && targets+=("$d/_work/_update")
-      elif [ -z "$b" ] && [ -z "$e" ] && [ -d "$d/bin" ] && [ -d "$d/externals" ] \
-           && ! compgen -G "$d/bin.*" >/dev/null && ! compgen -G "$d/externals.*" >/dev/null; then
-        # Never self-updated: bin/externals are the unpacked originals, not links,
-        # so no old version exists. _work/_update is left alone here, since in this
-        # layout it can only mean a first self-update is in progress.
-        :
-      else
-        skip "$name: bin/externals links are unreadable or a newer version is unpacked"
-      fi
+      # layout prints "linked <bin> <externals>" when bin/externals link to the
+      # newest unpacked versions, "fresh" when the runner never self-updated
+      # (bin/externals are the unpacked originals and no bin.*/externals.* exist,
+      # so no old version exists), and "unknown" otherwise. Called before and
+      # after stopping the service so both checks use the same rules.
+      layout() {
+        local lb le x
+        lb=$(basename "$(readlink "$d/bin")"); le=$(basename "$(readlink "$d/externals")")
+        if [ -n "$lb" ] && [ -n "$le" ] && [ -d "$d/$lb" ] && [ -d "$d/$le" ] \
+           && [ "$(newest bin)" = "$lb" ] && [ "$(newest externals)" = "$le" ]; then
+          echo "linked $lb $le"; return
+        fi
+        if [ -z "$lb" ] && [ -z "$le" ] && [ -d "$d/bin" ] && [ -d "$d/externals" ]; then
+          for x in "$d"/bin.* "$d"/externals.*; do [ -e "$x" ] && { echo unknown; return; }; done
+          echo fresh; return
+        fi
+        echo unknown
+      }
+      lay=$(layout)
+      case $lay in
+        linked*)
+          for o in "$d"/bin.* "$d"/externals.*; do
+            case ${o##*/} in "$b" | "$e") ;; *) targets+=("$o") ;; esac
+          done
+          [ -d "$d/_work/_update" ] && targets+=("$d/_work/_update") ;;
+        # _work/_update is left alone for a fresh runner: in that layout it can
+        # only mean a first self-update is in progress.
+        fresh) ;;
+        *) skip "$name: bin/externals links are unreadable or a newer version is unpacked" ;;
+      esac
       # Go versions: keep exactly what the workflows pin; any range, matrix or
       # go-version-file makes the needed set unknown, so keep everything.
       specs=$(grep -rhE '^[[:space:]]*go-version(-file)?:' "$repo/.github/workflows" 2>/dev/null \
@@ -309,8 +324,7 @@ if want runner; then
         # Re-check once stopped: a job or a self-update may have begun after the
         # checks above. Anything different means the list is stale; remove nothing.
         if pgrep -f "$d/bin[^ ]*/Runner.Worker" >/dev/null \
-           || [ "$(basename "$(readlink "$d/bin")")" != "$b" ] || [ "$(basename "$(readlink "$d/externals")")" != "$e" ] \
-           || [ "$(newest bin)" != "$b" ] || [ "$(newest externals)" != "$e" ]; then
+           || [ "$(layout)" != "$lay" ]; then
           skip "$name: changed while stopping; nothing removed"
           (cd "$d" && ./svc.sh start >/dev/null) || skip "$name: svc.sh start failed; start it by hand"
           continue
