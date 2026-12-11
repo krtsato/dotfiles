@@ -266,21 +266,61 @@ if want runner; then
       name=$(jq -r .agentName "$meta"); slug=$(jq -r .gitHubUrl "$meta" | sed -E 's#^https://github.com/##; s#/$##')
       repo=$DEV_ROOT/${slug#*/}
       busy=$(gh api "repos/$slug/actions/runners" --jq ".runners[] | select(.name == \"$name\") | .busy" 2>/dev/null)
-      if [ "$busy" != false ] || pgrep -f "$d/bin[^ ]*/Runner.Worker" >/dev/null; then
+      if [ "$busy" != false ] || running -f "$d/bin[^ ]*/Runner.Worker"; then
         skip "$name: busy or unknown (gh said '${busy:-nothing}')"; continue
       fi
-      b=$(basename "$(readlink "$d/bin")"); e=$(basename "$(readlink "$d/externals")")
       targets=()
       newest() { printf '%s\n' "$d"/"$1".* | sed 's#.*/##' | sort -V | tail -n 1; }
-      if [ -n "$b" ] && [ -n "$e" ] && [ -d "$d/$b" ] && [ -d "$d/$e" ] \
-         && [ "$(newest bin)" = "$b" ] && [ "$(newest externals)" = "$e" ]; then
-        for o in "$d"/bin.* "$d"/externals.*; do
-          case ${o##*/} in "$b" | "$e") ;; *) targets+=("$o") ;; esac
-        done
-        [ -d "$d/_work/_update" ] && targets+=("$d/_work/_update")
-      else
-        skip "$name: bin/externals links are unreadable or a newer version is unpacked"
-      fi
+      # layout prints "linked <bin> <externals>" when bin/externals link to the
+      # newest unpacked versions, "fresh" when the runner never self-updated
+      # (bin/externals are the unpacked originals and no bin.*/externals.* exist,
+      # so no old version exists), and "unknown" otherwise. Called before and
+      # after stopping the service so both checks use the same rules.
+      # A link counts only when it points straight at "$d/<kind>.<digits and dots>"
+      # (absolute, as the runner writes it, or relative); anything else, such as
+      # a nested path or a name with spaces, is unknown.
+      vername() {
+        local t n; t=$(readlink "$d/$1"); n=${t##*/}
+        case ${n#"$1".} in '' | *[!0-9.]*) return ;; esac
+        [ "$n" != "${n#"$1".}" ] && { [ "$t" = "$d/$n" ] || [ "$t" = "$n" ]; } && echo "$n"
+      }
+      layout() {
+        local lb le x
+        lb=$(vername bin); le=$(vername externals)
+        if [ -n "$lb" ] && [ -n "$le" ] && [ -d "$d/$lb" ] && [ -d "$d/$le" ] \
+           && [ ! -L "$d/$lb" ] && [ ! -L "$d/$le" ] \
+           && [ "$(newest bin)" = "$lb" ] && [ "$(newest externals)" = "$le" ]; then
+          echo "linked $lb $le"; return
+        fi
+        if [ -L "$d/bin" ] || [ -L "$d/externals" ]; then echo unknown; return; fi
+        # _work/_update means a first self-update has begun; not fresh any more.
+        if [ -d "$d/bin" ] && [ -d "$d/externals" ] && [ ! -e "$d/_work/_update" ]; then
+          for x in "$d"/bin.* "$d"/externals.*; do [ -e "$x" ] && { echo unknown; return; }; done
+          echo fresh; return
+        fi
+        echo unknown
+      }
+      # Read the layout once; the kept names and the post-stop comparison both
+      # come from this single reading, so a link switch in between is caught.
+      lay=$(layout)
+      case $lay in
+        linked*)
+          # Split without a here-string: bash 3.2 backs <<< with a temp file, and a
+          # failed read would leave the previous runner's names in b and e.
+          r=${lay#linked }; b=${r%% *}; e=${r#* }
+          for o in "$d"/bin.* "$d"/externals.*; do
+            n=${o##*/}; v=${n#*.}
+            # Only real version directories are removed; anything else is kept.
+            case $v in '' | *[!0-9.]*) continue ;; esac
+            [ -d "$o" ] && [ ! -L "$o" ] || continue
+            case $n in "$b" | "$e") ;; *) targets+=("$o") ;; esac
+          done
+          [ -d "$d/_work/_update" ] && targets+=("$d/_work/_update") ;;
+        # _work/_update is left alone for a fresh runner: in that layout it can
+        # only mean a first self-update is in progress.
+        fresh) ;;
+        *) skip "$name: bin/externals links are unreadable or a newer version is unpacked"; continue ;;
+      esac
       # Go versions: keep exactly what the workflows pin; any range, matrix or
       # go-version-file makes the needed set unknown, so keep everything.
       specs=$(grep -rhE '^[[:space:]]*go-version(-file)?:' "$repo/.github/workflows" 2>/dev/null \
@@ -302,9 +342,8 @@ if want runner; then
         (cd "$d" && ./svc.sh stop >/dev/null) || { skip "$name: svc.sh stop failed"; continue; }
         # Re-check once stopped: a job or a self-update may have begun after the
         # checks above. Anything different means the list is stale; remove nothing.
-        if pgrep -f "$d/bin[^ ]*/Runner.Worker" >/dev/null \
-           || [ "$(basename "$(readlink "$d/bin")")" != "$b" ] || [ "$(basename "$(readlink "$d/externals")")" != "$e" ] \
-           || [ "$(newest bin)" != "$b" ] || [ "$(newest externals)" != "$e" ]; then
+        if running -f "$d/bin[^ ]*/Runner.Worker" \
+           || [ "$(layout)" != "$lay" ]; then
           skip "$name: changed while stopping; nothing removed"
           (cd "$d" && ./svc.sh start >/dev/null) || skip "$name: svc.sh start failed; start it by hand"
           continue

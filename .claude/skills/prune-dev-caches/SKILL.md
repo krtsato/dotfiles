@@ -106,7 +106,7 @@ allowed-tools: Bash(~/.claude/skills/prune-dev-caches/scripts/prune-dev-caches.s
 | Xcode | 30 日触っていない DerivedData | それ以外 | 同上。消すと次の組み立てが 1 回遅くなるだけ |
 | DeviceSupport | 名前が `<機種> <版> (<build>)` の形のうち、機種ごとに最新の iOS より古い版 | 機種ごとの最新の版（build 違いも全部）、形の違う名前（機種名の無い古い形など） | 中身はその iOS の記号表で、1 版あたり数 GB。最新の版は端末をつなげば写し直せるが、**古い版は端末を上げた後は戻らない**。要るのは古い iOS で起きたクラッシュの記録を読み解くときだけ（2026-11-24 に了承を得て 2 版を消した） |
 | goimports | 索引（`~/Library/Caches/goimports`）全部 | なし | エディタが必要なときに作り直す |
-| runner | リンクが指していない古い `bin.*`・`externals.*`、`_work/_update`、ワークフローの `go-version` に無い Go | 使用中の版、`go-version` の版 | `go-version` に `1.27` のような省略・matrix・`go-version-file` があると要る版が決まらないので Go を残す。夜間（01:30〜09:30）は自動の job が走るので触らない |
+| runner | リンクが指していない古い `bin.*`・`externals.*`、`_work/_update`、ワークフローの `go-version` に無い Go | 使用中の版、`go-version` の版 | 一度も自分で版を上げていない runner は `bin`・`externals` がリンクでなく本物のフォルダで、古い版が無いので本体側は何も消さない。`go-version` に `1.27` のような省略・matrix・`go-version-file` があると要る版が決まらないので Go を残す。夜間（01:30〜09:30）は自動の job が走るので触らない |
 | Docker | `find-unused-base-images.sh` が `unused` とした土台 | `used`・`held`、コンテナが使う土台 | 判定の中身は upgrade-runtimes の `references/docker-images.md` |
 | ビルドの cache | `docker builder prune -f` が消す分。イメージの層になっていない cache で、多段の組み立ての途中段階や `RUN --mount=type=cache` の取得物を含む | 今あるイメージの層（`--all` を付けないので内部用のイメージも残る） | 消えたものは Dockerfile から作り直せる。代わりに、途中段階を使うイメージの次の組み立ては 1 回遅くなる。2026-11-24 は 4.8 GB が 2.2 GB に減った |
 | Chrome | `~/Library/Caches/Google/Chrome` の中身全部 | 履歴・cookie・ログイン情報（`Application Support` 側にあり触らない） | 閲覧するたびに増え、2026-11-24 は 9.3 GB あった。消すとサイトの初回表示が 1 回遅くなるだけ |
