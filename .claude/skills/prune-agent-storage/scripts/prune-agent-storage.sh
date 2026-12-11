@@ -224,6 +224,10 @@ codex_sessions=""
 codex_purge_skipped=0
 if [ "$MODE" = purge ] && [ "$TARGETS" = all ]; then
 	codex_purge_skipped=1
+elif wants codex-sessions && [ -L "$CODEX_DIR/sessions" ]; then
+	# CODEX_DIR itself may be a link (dotfiles), but sessions/ must be the real
+	# directory: a link could lead the scan into archived_sessions or elsewhere.
+	echo "$CODEX_DIR/sessions is a symlink; Codex sessions were not checked" >>"$find_errors"
 elif wants codex-sessions && [ -d "$CODEX_DIR/sessions" ]; then
 	codex_sessions="$(cd "$CODEX_DIR/sessions" && pwd -P)"
 	# One lsof over every process is far cheaper than one per file. lsof's exit
