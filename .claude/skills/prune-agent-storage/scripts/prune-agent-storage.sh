@@ -380,6 +380,21 @@ done
 if [ "$kept_sids" != " " ]; then
 	echo "消す直前に会話の記録が現れた、または直近 60 分に更新された会話は残します:$kept_sids"
 fi
+# Fresh snapshot of open Codex files, taken once right before the loop. A
+# per-file `lsof -t` scans every process each time (about 0.75 s, so 45 min
+# for 3,700 files) and still could not rule out a file opened just after it.
+codex_recheck=0
+if [ -n "$codex_sessions" ]; then
+	lsof -nP -Fn 2>/dev/null | sed -n 's/^n//p' >"$codex_open" || true
+	if [ -s "$codex_open" ]; then
+		/usr/bin/grep -F -- "$codex_sessions/" "$codex_open" | sort -u >"$codex_open.hits" || true
+		mv "$codex_open.hits" "$codex_open"
+		codex_recheck=1
+	else
+		echo "lsof could not list open files just before moving; Codex sessions are kept" >>"$find_errors"
+	fi
+fi
+
 # Called for every file just before it is moved or deleted, so a session that
 # gets a transcript partway through the run is spared from that point on.
 skip_file() {
@@ -388,9 +403,10 @@ skip_file() {
 	if [ -n "$codex_sessions" ]; then
 		case "$1" in
 		"$codex_sessions"/*)
+			[ "$codex_recheck" = 1 ] || return 0
 			if [ ! -f "$1" ] || [ -L "$1" ] ||
 				[ -z "$(find "$1" -maxdepth 0 -type f -mtime "+$period" -print 2>/dev/null)" ] ||
-				lsof -t -- "$1" >/dev/null 2>&1; then
+				/usr/bin/grep -Fxq -- "$1" "$codex_open"; then
 				echo "途中で更新された、または開かれた Codex の会話なので残します: ${1##*/}"
 				return 0
 			fi
