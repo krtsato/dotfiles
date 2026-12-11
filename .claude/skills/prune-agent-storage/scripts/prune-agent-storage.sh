@@ -420,7 +420,13 @@ if [ "$MODE" = apply ]; then
 		rel="${f#"$CLAUDE_DIR"/}"
 		case "$f" in "$codex_sessions"/*) [ -n "$codex_sessions" ] && rel="codex/sessions/${f#"$codex_sessions"/}" ;; esac
 		mkdir -p "$dest/$(dirname "$rel")"
-		mv "$f" "$dest/$rel"
+		# -n: never overwrite something already in the Trash (another run in
+		# the same second); the file then stays where it was.
+		mv -n "$f" "$dest/$rel"
+		if [ -e "$f" ]; then
+			echo "ゴミ箱に同じ名前があるため残します: $rel"
+			continue
+		fi
 		removed=$((removed + 1))
 		case "$f" in "$codex_sessions"/*) [ -n "$codex_sessions" ] && codex_done+=("$f") ;; esac
 	done
