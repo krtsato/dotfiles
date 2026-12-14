@@ -331,6 +331,8 @@ if want runner; then
           skip "$name: go-version is not a full x.y.z everywhere; Go versions kept"
         else
           for vd in "$d/_work/_tool/go"/*/; do
+            # An empty dir leaves the glob unexpanded; that is not a version.
+            [ -d "$vd" ] || continue
             v=$(basename "$vd")
             printf '%s\n' "$specs" | grep -qxF "$v" || targets+=("${vd%/}")
           done
