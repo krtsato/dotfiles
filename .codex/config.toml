@@ -114,6 +114,8 @@ drawio.args = ["-y", "@drawio/mcp"]
 
 docbase.url = "https://mcp.docbase.io/mcp"
 
+wiz.url = "https://mcp.app.wiz.io"
+
 bigquery.command = "npx"
 bigquery.args = ["--registry", "https://mcp-repository.ai-ope.com", "@ca-ai-ope/mcp-bigquery-server", "--project-id", "warm-calculus-736", "--location", "US", "--max-bytes-threshold", "10GB"]
 
