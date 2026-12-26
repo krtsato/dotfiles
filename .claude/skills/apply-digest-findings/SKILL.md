@@ -146,7 +146,7 @@ grep -E '^\[[0-9]+:[0-9]{2}' "$src" > "$W/transcript.txt"
 
 ```bash
 T="$(command -v timeout || command -v gtimeout)" || { echo "timeout も gtimeout も無い" >&2; exit 1; }
-"$T" --kill-after=30 1800 claude -p --model claude-opus-5-5 --output-format text \
+"$T" --kill-after=30 1800 claude -p --model claude-opus-5-6 --output-format text \
   < "$W/prompt.md" > "$W/revised.md"
 ```
 
