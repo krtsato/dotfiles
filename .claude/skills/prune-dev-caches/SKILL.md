@@ -6,8 +6,8 @@ description: >-
   npm の取得の cache、Xcode の DerivedData、iOS の端末ごとの古い DeviceSupport、goimports の索引、
   GitHub Actions の自宅 Mac の runner に残る古い本体・更新用の写し・使っていない Go、
   どこにも書かれていない Docker の土台イメージ、イメージの層になっていない Docker のビルドの cache、
-  Chrome の cache、mise が展開した古い版の残り、並列テストが作ったシミュレーターの複製、実機への差分インストール用の写し、
-  使う道具が無くなったテスト用ブラウザ（Puppeteer・Playwright）、VS Code の表示用の cache、適用済みのアプリの更新ファイル、
+  Chrome と VS Code の cache、mise の展開物の残り、並列テストのシミュレーターの複製、
+  実機への差分インストール用の写し、不要なテスト用ブラウザ、適用済みのアプリの更新ファイル、
   Homebrew の古い版と取得物（`brew cleanup --prune=all`）の 18 種と、警告だけの Go のビルドの cache（合わせて 19 項目）。既定は一覧と大きさを出すだけで、`--apply` のときだけ消す。
   使用中のものは種類ごとに確かめて残す（Chrome は終了していなければ飛ばし、自分では終了させない）。
   Go のビルドの cache は**大きさを測って 10 GB を超えたら警告するだけ**で、消さない。
@@ -116,11 +116,11 @@ allowed-tools: Bash(~/.claude/skills/prune-dev-caches/scripts/prune-dev-caches.s
 | ビルドの cache | `docker builder prune -f` が消す分。イメージの層になっていない cache で、多段の組み立ての途中段階や `RUN --mount=type=cache` の取得物を含む | 今あるイメージの層（`--all` を付けないので内部用のイメージも残る） | 消えたものは Dockerfile から作り直せる。代わりに、途中段階を使うイメージの次の組み立ては 1 回遅くなる。2026-11-24 は 4.8 GB が 2.2 GB に減った |
 | Chrome | `~/Library/Caches/Google/Chrome` の中身全部 | 履歴・cookie・ログイン情報（`Application Support` 側にあり触らない） | 閲覧するたびに増え、2026-11-24 は 9.3 GB あった。消すとサイトの初回表示が 1 回遅くなるだけ |
 | mise の展開物（`misetar`） | `http-tarballs` のうち、`installs` のどのリンクも指さず、30 日触っていないもの | リンクが指すもの | `mise prune` は `installs` しか見ないので、版を消しても展開した中身が残る（2026-12-30 は Flutter 3 版で 11.9 GB） |
-| シミュレーターの複製（`xctest`） | `xcrun simctl --set testing delete all` が消す分 | ふだん使うシミュレーターと iOS 本体（別の置き場） | 並列テストのたびに作られ、残る。次のテストで作り直される。1 台でも動いていれば消さない。中身の無い抜け殻のフォルダ（0 MB）は残る |
+| シミュレーターの複製（`xctest`） | テスト用の一覧（`simctl --set testing`）で名前が `Clone <番号> of …` のもの | 手で作ったテスト用の端末、ふだん使うシミュレーターと iOS 本体（別の置き場） | 並列テストのたびに作られ、残る。次のテストで作り直される。1 台でも動いていれば消さない。中身の無い抜け殻のフォルダ（0 MB）は残る |
 | 差分インストール用の写し（`appdelta`） | 30 日触っていない版ごとの写し | 最近の写し | 次に実機へ入れるとき、差分でなく全体を 1 回送るだけ |
 | テスト用ブラウザ（`browsers`） | Puppeteer: 見つかったどの `puppeteer-core` の `revisions.js` にも名前が無く、30 日触っていない版と、展開が終わらなかった zip。Playwright: `.links` が指す場所が**すべて**消えているときの置き場全部 | 名前のある版、`.links` の 1 つでも生きているときの Playwright 全部 | 消しすぎても使うときに取り直せる。探す範囲は npx の置き場・`~/dev`・`~/go/src`・`~/.local/share`・Homebrew の npm の置き場 |
 | VS Code（`vscode`） | `WebStorage/*/CacheStorage`（Insiders も） | 設定・編集の履歴・拡張機能のデータ、`WebStorage` の残り | 画面に出した手元のファイルや画像の写し。2026-12-30 は 9.1 GB で、大半が 10 か月以上前のもの |
-| アプリの更新ファイル（`updaters`） | `*-updater` と `*.ShipIt/update.*` のうち、中のアプリの版が入っている版以下のもの | 適用待ちの更新、`/Applications` のアプリと識別子が合わないもの | 適用した後も取得物が残る。日付では適用待ちと区別できないので版で比べる |
+| アプリの更新ファイル（`updaters`） | `*-updater` と `*.ShipIt/update.*` のうち、中のアプリの版（表示用の版とビルド番号）が入っている版以下のもの | 適用待ちの更新、`/Applications` のアプリと識別子が合わないもの | 適用した後も取得物が残る。日付では適用待ちと区別できないので版で比べる |
 | Homebrew | `HOMEBREW_NO_AUTOREMOVE=1 brew cleanup --prune=all` が消す分。入れ替わった古い版、取得物（今入っている版の分も）、古いログ | 今入っている版、固定（`brew pin`）した formula、どこからも使われていない依存（既定の `autoremove` はアンインストールなので止める） | 何も付けない `brew cleanup` は 120 日以内の取得物を残すので減りきらない（2026-11-24 に 2.3 GB 消した翌日も 3.8 GB 残った）。取得物は入れ直すときに取り直すだけ |
 | Go のビルドの cache | **なし（警告だけ）**。`GO_CACHE_WARN_GB`（既定 10）を超えると `warn:` と消すコマンドを出す | 全部 | Go は 5 日使われなかったものしか消さないので、毎日ビルドすると減らない（2026-11-14 に 31 GB でディスクの空きが 3 GB まで減った）。ビルドの最中に消すとそのビルドが壊れるため、`go build`・`go test` が走っておらず runner が全台待機中のときに、人が `go clean -cache` を流す |
 

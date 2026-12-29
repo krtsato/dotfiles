@@ -432,7 +432,7 @@ if want misetar; then
     echo "  nothing to prune"
   elif running -f '(^|/)mise (.* )?(install|i|use|u|upgrade|up|x|exec|run|r)( |$)'; then
     skip "mise may be installing (or pgrep could not tell)"
-  elif ! links=$(find "$MISE_INSTALLS" -maxdepth 4 -type l -exec readlink {} \; 2>/dev/null); then
+  elif ! links=$(find "$MISE_INSTALLS/" -maxdepth 4 -type l -exec stat -f %Y {} + 2>/dev/null); then
     skip "the links under $MISE_INSTALLS could not be read"
   else
     old=()
@@ -462,9 +462,17 @@ if want xctest; then
     elif printf '%s\n' "$list" | grep -qE '\((Booted|Booting|Creating|Shutting Down)\)'; then
       skip "a test simulator is running"
     else
-      n=$(printf '%s\n' "$list" | grep -cE '\([0-9A-F-]+\) \(')
-      echo "  $n item(s), $(human "$(kb "$XCTEST_DEVICES")")"
-      if [ "$apply" = 1 ] && [ "$n" -gt 0 ]; then s=$(avail); xcrun simctl --set testing delete all >/dev/null 2>&1 || skip "simctl delete failed"; freed "$s"; fi
+      # Only xcodebuild's own "Clone <n> of <device>"; a device someone made in
+      # this set by hand has another name and stays.
+      ids=$(printf '%s\n' "$list" | sed -nE 's/^ *Clone [0-9]+ of .* \(([0-9A-F-]{36})\) \(Shutdown\).*/\1/p')
+      old=(); for u in $ids; do old+=("$XCTEST_DEVICES/$u"); done
+      echo "  ${#old[@]} item(s), $(human "$(kb ${old[@]+"${old[@]}"})")"
+      if [ "$apply" = 1 ] && [ "${#old[@]}" -gt 0 ]; then
+        s=$(avail)
+        # shellcheck disable=SC2086  # one UDID per word
+        xcrun simctl --set testing delete $ids >/dev/null 2>&1 || skip "simctl delete failed"
+        freed "$s"
+      fi
     fi
   fi
 fi
@@ -506,16 +514,14 @@ if want browsers; then
       skip "the search for puppeteer-core failed; its browsers are kept"
     else
       # A revisions.js that names no build means the format changed; keep all.
-      asked=; unread=
-      while IFS= read -r f; do
+      # Piped, not a here-document: bash 3.2 backs those with a temp file, and
+      # a full disk would then read as "nothing is asked for".
+      asked=$(printf '%s\n' "$revs" | while IFS= read -r f; do
         [ -n "$f" ] || continue
-        v=$(grep -oE "['\"][^'\"]*[0-9]+\.[0-9]+[^'\"]*['\"]" "$f" 2>/dev/null | tr -d "'\"")
-        [ -n "$v" ] || unread=$f
-        asked="$asked
-$v"
-      done <<EOF
-$revs
-EOF
+        grep -oE "['\"][^'\"]*[0-9]+\.[0-9]+[^'\"]*['\"]" "$f" 2>/dev/null | tr -d "'\"" | grep . || echo "unread $f"
+      done; echo "end-of-list")
+      unread=$(printf '%s\n' "$asked" | sed -n 's/^unread //p')
+      [ "${asked##*end-of-list}" = "" ] && [ -n "$asked" ] || unread="the search result"
       if [ -n "$unread" ]; then
         skip "no browser version readable in $unread; Puppeteer browsers kept"
       else
@@ -546,7 +552,8 @@ EOF
     for f in "$PLAYWRIGHT_DIR"/.links/*; do
       [ -f "$f" ] || continue
       seen=1; t=$(cat "$f" 2>/dev/null)
-      if [ -z "$t" ] || [ -e "$t" ]; then alive=${t:-$f}; fi
+      # A path on a detached volume is not proof that its user is gone.
+      case $t in '' | /Volumes/*) alive=${t:-$f} ;; *) [ -e "$t" ] && alive=$t ;; esac
     done
     if [ "$seen" = 0 ]; then
       echo "  playwright: kept (no .links, so its users cannot be told)"
@@ -584,11 +591,14 @@ if want updaters; then
   plist_value() { plutil -extract "$2" raw -o - "$1" 2>/dev/null; }
   # judge <what to remove> <Info.plist of the downloaded app> <its app name>
   judge() {
-    local installed="$APPS_DIR/$3" want_v have_v
-    want_v=$(plist_value "$2" CFBundleShortVersionString)
-    have_v=$(plist_value "$installed/Contents/Info.plist" CFBundleShortVersionString)
-    if [ -z "$want_v" ] || [ -z "$have_v" ] \
-       || [ "$(plist_value "$2" CFBundleIdentifier)" != "$(plist_value "$installed/Contents/Info.plist" CFBundleIdentifier)" ]; then
+    local installed="$APPS_DIR/$3" want_v have_v id
+    # The build number follows, as two builds can share one display version.
+    want_v=$(plist_value "$2" CFBundleShortVersionString)-$(plist_value "$2" CFBundleVersion)
+    have_v=$(plist_value "$installed/Contents/Info.plist" CFBundleShortVersionString)-$(plist_value "$installed/Contents/Info.plist" CFBundleVersion)
+    id=$(plist_value "$2" CFBundleIdentifier)
+    if [ -z "$id" ] || [ -z "${want_v%%-*}" ] || [ -z "${want_v##*-}" ] \
+       || [ -z "${have_v%%-*}" ] || [ -z "${have_v##*-}" ] \
+       || [ "$id" != "$(plist_value "$installed/Contents/Info.plist" CFBundleIdentifier)" ]; then
       echo "    kept: ${1##*/} (cannot be matched to an app in $APPS_DIR)"
     elif [ "$(printf '%s\n%s\n' "$want_v" "$have_v" | sort -V | tail -n 1)" != "$have_v" ]; then
       echo "    kept: ${3%.app} $want_v is waiting to be installed (now $have_v)"
