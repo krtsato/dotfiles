@@ -139,6 +139,6 @@ dotfiles のリンクのはずがいつの間にか普通のファイルにな�
 | --- | --- |
 | 会話の記録・計画・退避・取得物など | 不要（30 日で自動。期間は `settings.json` の `cleanupPeriodDays`） |
 | あるプロジェクトの記録をまとめて消す | `claude purge <作業フォルダ> --dry-run` で確かめてから `claude purge <作業フォルダ>` |
-| uv・mise・npx・Xcode・runner・Docker の取り直せる置き場 | skill `prune-dev-caches` |
+| uv・mise・npx・Xcode・runner・Docker・VS Code などの取り直せる置き場 | skill `prune-dev-caches` |
 
 skill `prune-agent-storage` は、自動の片付けが取りこぼしたものだけを片付ける。会話の記録が無い会話の退避（`file-history/`）・サブエージェントの記録・取得物が対象で、続いている会話のものには触れない（巻き戻しに要る）。あわせて、`cleanupPeriodDays` より古い会話の記録が残っていれば、自動の片付けが止まっている合図として警告する（`/status` で確かめる）。

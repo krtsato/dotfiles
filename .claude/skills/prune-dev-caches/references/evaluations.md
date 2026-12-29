@@ -5,7 +5,7 @@
 | 依頼の言葉 | 期待する動作 |
 | --- | --- |
 | 「キャッシュを掃除して」 | 発動する。見るだけで流して一覧を示し、確認を取ってから `--apply` |
-| 「ディスクを空けたい」 | 発動する。6 種の大きさと、Go のビルドの cache の大きさ（目安を超えれば警告）を示す。`~/.claude` も重いなら prune-agent-storage を併せて案内する |
+| 「ディスクを空けたい」 | 発動する。種類ごとの大きさと、Go のビルドの cache の大きさ（目安を超えれば警告）を示す。`~/.claude` も重いなら prune-agent-storage を併せて案内する |
 | 「uv cache を消して」 | 発動する。鍵を持つ会話があれば、そのフォルダと端末を示して閉じるよう伝える |
 | 「runner が太っている」 | 発動する。`--only runner` で古い本体・`_update`・使っていない Go を示す |
 | 「Chrome のキャッシュを消して」 | 発動する。起動中なら終了させてよいかを聞き、了承後に通常の終了 → 消す → 起動し直す |
@@ -22,7 +22,7 @@
 
 ## 安全側に倒れることの確認
 
-試験用の置き場を作り、`NPX_DIR`・`DERIVED`・`DEVICE_SUPPORT`・`NPM_CACHE`・`GOIMPORTS_CACHE`・`CHROME_CACHE`・`DEV_ROOT` で差し替え（Homebrew は偽の `brew`・`lsof` を置く）、偽の `gh` と `svc.sh` を置いて流す。
+試験用の置き場を作り、`NPX_DIR`・`DERIVED`・`DEVICE_SUPPORT`・`NPM_CACHE`・`GOIMPORTS_CACHE`・`CHROME_CACHE`・`DEV_ROOT`・`XCTEST_DEVICES`・`APP_DELTAS`・`APPS_DIR` などで差し替え（`HOME` ごと差し替えてもよい）（Homebrew は偽の `brew`・`lsof` を置く）、偽の `gh` と `svc.sh` を置いて流す。
 
 | 場面 | 期待 |
 | --- | --- |
@@ -48,3 +48,13 @@
 | 古い版があり、偽の `ps` に root の `/opt/homebrew/` のプログラムが出る | Homebrew 分は消さない。終了コード 1 |
 | `bash /opt/homebrew/Library/Homebrew/brew.sh update` が動いている | Homebrew 分は消さない。終了コード 1 |
 | 偽の `lsof` が古い版のフォルダそのもの（作業フォルダ）を出す／偽の `ps` が失敗する | どちらも Homebrew 分は消さない。名前が似た別の版（`17.55`）だけが開かれているなら消す |
+| `http-tarballs` に、リンクが指す古いもの・指さない古いもの・新しいもの | 指さない古いものだけが消える |
+| テスト用のシミュレーターが `Booted`／`simctl` の一覧が失敗する（偽の `xcrun`） | どちらも消さない。終了コード 1。消すときの命令には必ず `--set testing` が付く |
+| 差分インストール用の写しに 30 日超と最近のもの／`devicectl` が動いている | 古い方だけが消える／何も消さない。終了コード 1 |
+| Puppeteer に、`revisions.js` に名前のある古い版・無い古い版・無い新しい版・zip | 名前の無い古い版と zip だけが消える |
+| `revisions.js` から版が 1 つも読めない | Puppeteer 分は消さない。終了コード 1 |
+| Playwright の `.links` に生きた場所が 1 つある／`.links` が空／すべて消えている | 残す／残す／置き場ごと消す |
+| VS Code が起動中／停止中 | 消さない。終了コード 1／`CacheStorage` だけが消え、隣の `IndexedDB` は残る |
+| 更新ファイルの版が、入っている版より新しい（`1.10.0` と `1.9.0`）・同じか古い | 新しいものは `kept:` で残り、同じか古いものだけが消える |
+| 更新ファイルの識別子が入っているアプリと違う／そのアプリが無い | どちらも `kept:` で残る |
+| 新しい 6 種の置き場が 1 つも無い Mac | 何も消さず、終了コード 0 |
