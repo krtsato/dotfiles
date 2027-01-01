@@ -48,7 +48,7 @@ description: GitHub の変更反映ワークフローを最後まで実行する
    - `## Reference` の下には関連 Issue を記載する。Issue が明示されていない場合は、会話履歴、ブランチ名、PR 文脈、ローカル差分、GitHub の関連情報から探す。それでも見つからない場合は、`## Reference` 見出しだけ置き、項目は書かない。
    - Issue をまだ閉じる段階でない場合は `Closes ...` を使わず、必ず `## Reference` 配下のリンクにする。
    - PR body は簡潔かつ事実ベースにする。
-   - **どのリポジトリでも、PR を作った後と PR にコミットを追加したときに、差分を `codex exec -s read-only` でレビューする。**
+   - **どのリポジトリでも、PR を作った後と PR にコミットを追加したときに、差分を `codex exec --ephemeral -s read-only -c approval_policy=never` でレビューする。** 履歴を残す場面と 2 回目以降の渡し方は `~/.claude/rules/git.md` の「レビュー」に従う。
    - **Copilot を reviewer に request するのは、リポジトリのオーナーが `awa` のときだけ。** Copilot は GitHub Enterprise の共有枠で、使いすぎると他の人が使えなくなる。それ以外のリポジトリでは、規約に Copilot への依頼が書かれていても request しない。
    - オーナーが `awa` のリポジトリでは、PR 作成時に `gh pr create --reviewer @copilot ...` を使うか、作成後に `gh pr edit <PR番号> --add-reviewer @copilot` を実行する。`gh pr view` で Copilot review request が入っていることを確認し、入っていない場合は再度実行する。
 
