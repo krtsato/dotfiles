@@ -45,14 +45,17 @@ Conventional Commits に従う。
 
 ### レビュー
 
-**PR を作った後と、PR にコミットを追加したときは、手元の codex CLI にレビューさせる。** どのリポジトリでも行う。PR の差分を `codex exec -s read-only` に標準入力で渡す。
+**PR を作った後と、PR にコミットを追加したときは、手元の codex CLI にレビューさせる。** どのリポジトリでも行う。PR の差分を下の命令に標準入力で渡す。
 `origin/main...HEAD` はコミット済みの差分だけを見るので、未コミットのまま渡すと空のレビューになる。
 出力は `tail` で受ける（結論は末尾に出る。`head` だと途中で切れる）。
 指摘はマージ前に 1 件ずつ仕分ける。対応しない指摘は、根拠を PR のコメントに残す。
 
 ```sh
-git diff origin/main...HEAD | codex exec -s read-only "この差分をレビューしてください" | tail -n 100
+git diff origin/main...HEAD | codex exec --ephemeral -s read-only -c approval_policy=never "この差分をレビューしてください" | tail -n 100
 ```
+
+- **会話の履歴は既定で残さない**（`--ephemeral`）。ユーザーが「履歴を残して」と頼んだとき、後で `codex exec resume` で議論を続けるとき、迷ったときは外す。後からは残せないので実行前に決め、外したら理由・会話の番号（`session id`）・再開の命令を報告する
+- **2 回目以降は、前回の指摘と対応（直した・見送った理由）を依頼文に書く。** 毎回まっさらな状態で始まる
 
 ## GitHub の操作
 
