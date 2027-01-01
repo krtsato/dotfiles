@@ -114,6 +114,9 @@ $EDITOR ~/dev/me/dotfiles/mcp/servers.json
 - `~/.codex/config.toml` に残すのは Codex 自身が管理するもの（`node_repl`・`computer-use`・`cua_repl`）だけ
 - 目印のある場所では、Codex はその場所の `AGENTS.md` も下のリポジトリの会話で読む。自動実行で読ませたくないときは `codex exec -c 'project_root_markers=[".git"]'`
 - 自動実行の `claude -p` は、承認なしで `.mcp.json` のサーバーを起動する。要らないなら `--strict-mcp-config --mcp-config '{"mcpServers":{}}'` を付ける
+- 目印の無いリポジトリでは、Codex は起動したフォルダをルートとみなす。サブフォルダから起動すると、リポジトリ直下の `AGENTS.md` を読まない
+- `approve.py` の承認は**名前だけ**で効く。他人のリポジトリの `.mcp.json` に同じ名前（`github` など）があると、確認なしで起動する。知らないリポジトリは、開く前に `.mcp.json` を見る
+- 場所を `places` から外す・移すときは、元の場所の `.mcp.json`・`.codex/config.toml`・`.mcp-root` を手で消す（`apply.py` は一覧にある場所しか見ない）
 - 名前に `.` は使えない（使えるのは英数字・`-`・`_`）
 - 認証の値はなるべく書かない。OAuth に対応したサーバーは OAuth にする（例: Stripe は `/mcp` からブラウザでログイン）。GitHub は `gh` のログインから起動のたびに取り出す
 

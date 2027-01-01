@@ -116,6 +116,8 @@ def main(arguments):
             print(f"{place}: skip, {location} does not exist")
             continue
 
+        before = read(os.path.join(root, ".mcp.json")) or ""
+        would_lose = []
         servers = {}
         for name, server in config["servers"].items():
             if place not in server["places"]:
@@ -126,6 +128,12 @@ def main(arguments):
             except MissingValue as error:
                 print(f"{place}: {name} left out, {error} is not in {VALUES}", file=sys.stderr)
                 problems += 1
+                if json.dumps(name) + ": {" in before:
+                    would_lose.append(name)
+        if would_lose:
+            # A lost values.json must not remove servers that work today.
+            print(f"{place}: left as it is, it would lose {would_lose}", file=sys.stderr)
+            continue
 
         files = {
             os.path.join(root, MARKER): NOTE,
