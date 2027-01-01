@@ -38,6 +38,7 @@ $EDITOR ~/dev/me/dotfiles/mcp/servers.json
 - `approve.py` の承認は**名前だけ**で効く。他人のリポジトリの `.mcp.json` に同じ名前（`github` など）があると、確認なしで起動する。知らないリポジトリは、開く前に `.mcp.json` を見る
 - 場所を `places` から外す・移すときは、元の場所の `.mcp.json`・`.codex/config.toml`・`.mcp-root` を手で消す（`apply.py` は一覧にある場所しか見ない）。`.mcp-root` が無い場所の 2 つは `apply.py` が書いた物ではないので消さない
 - **`claude mcp remove` は、そのサーバーのログインも消す。** 同じ定義が別の場所にあっても消える（2027-01-01 に canva で確認）
+- `aws-mcp` は AWS の API を呼ぶサーバー（AWS MCP Server）。開発が終わる aws-api の後継。中継のイメージは版を固定し、`--pull=always` は付けない（`public.ecr.aws` への Docker のログインが期限切れだと、起動のたびに取り直しで失敗する。直すには `docker logout public.ecr.aws`）
 - 名前に `.` は使えない（使えるのは英数字・`-`・`_`）
 
 ## 自動実行と Codex のルート
