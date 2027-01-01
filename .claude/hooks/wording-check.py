@@ -9,8 +9,9 @@ Japanese, and removing all of it makes the text unnatural in another way.
 Checked:  gh pr|issue create|edit|comment and gh pr review, in --title, --body
           and --body-file (also -t, -b, -F and the --flag=value forms). A
           here-document inside the value is read too.
-          When the file is stdin, a shell variable, or not written yet, the
-          here-documents of the same command are read instead, except scripts
+          For stdin, the here-document fed to it is read. When the file is a
+          shell variable or not written yet, every here-document of the same
+          command is read, except scripts
           (an edit script also holds the wording it removes).
 Passed:   `gh api`, and text that is in neither place. It is not known here.
 Ignored:  fenced code, inline code, quoted lines, and wording that is the whole
@@ -38,7 +39,8 @@ OPERATORS = ";&|()<>\n"
 
 HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(.*?)(?:\n[ \t]*\2(?=\s|\)|$)|\Z)", re.S)
 INTERPRETER = re.compile(r"\b(python[\d.]*|node|ruby|perl|bash|zsh|sh)\b[^\n;&|]*$")
-FENCE = re.compile(r"^[ \t]*(```|~~~).*?(?:^[ \t]*\1|\Z)", re.S | re.M)
+FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,}).*?(?:^[ \t]*\1|\Z)", re.S | re.M)
+PLACEHOLDER = re.compile(r"HEREDOC_(\d+)_")
 INLINE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 QUOTE = re.compile(r"^[ \t]*>.*$", re.M)
 
@@ -73,41 +75,83 @@ def split_command(command):
     return list(lexer), heredocs, documents
 
 
+def split_pipelines(tokens):
+    """Yield pipelines as lists of commands, each a list of tokens."""
+    pipeline, words, comment = [], [], False
+    for token in tokens + ["\n"]:
+        if comment and "\n" not in token:
+            continue
+        comment = False
+        if set(token) <= set(OPERATORS) and not set(token) <= set("<>") and token not in (">&", "<&", "&>"):
+            pipeline.append(words)
+            words = []
+            if token not in ("|", "|&"):
+                yield pipeline
+                pipeline = []
+        elif token.startswith("#"):
+            comment = True
+        else:
+            words.append(token)
+
+
+def gh_arguments(words):
+    """Return the arguments after the verb when words is a gh post, else None."""
+    while words and re.match(r"\w+=", words[0]):
+        words = words[1:]
+    if not words or words[0] != "gh":
+        return None
+    words = words[1:]
+    while words and words[0].startswith("-"):
+        words = words[1 if "=" in words[0] else 2:]
+    if len(words) > 1 and words[1] in VERBS.get(words[0], ()):
+        return words[2:]
+    return None
+
+
+def flag_values(arguments):
+    """Yield (flag, value) for the flags that carry text."""
+    i = 0
+    while i < len(arguments):
+        word = arguments[i]
+        flag, sep, value = word.partition("=")
+        if flag in TEXT_FLAGS | FILE_FLAGS:
+            if not sep:
+                i += 1
+                value = arguments[i] if i < len(arguments) else ""
+            yield flag, value
+        elif word[:2] in TEXT_FLAGS | FILE_FLAGS:  # -b'text'
+            yield word[:2], word[2:]
+        i += 1
+
+
 def posted_texts(command, cwd):
     tokens, heredocs, documents = split_command(command)
-
-    def expand(value):
-        return re.sub(r"HEREDOC_(\d+)_", lambda m: heredocs[int(m.group(1))], value)
-
     written = {b for a, b in zip(tokens, tokens[1:]) if a in (">", ">>")}
     moved = False
-    i = 0
-    while i < len(tokens):
-        if tokens[i] == "cd":
-            moved = True
-        if not (tokens[i] == "gh" and i + 2 < len(tokens) and tokens[i + 2] in VERBS.get(tokens[i + 1], ())):
-            i += 1
-            continue
-        i += 3
-        while i < len(tokens) and not set(tokens[i]) <= set(OPERATORS):
-            flag, sep, value = tokens[i].partition("=")
-            if flag in TEXT_FLAGS | FILE_FLAGS:
-                if not sep:
-                    i += 1
-                    value = tokens[i] if i < len(tokens) else ""
+
+    def expand(value):
+        return PLACEHOLDER.sub(lambda m: heredocs[int(m.group(1))], value)
+
+    for pipeline in split_pipelines(tokens):
+        for words in pipeline:
+            moved = moved or words[:1] == ["cd"]
+            for flag, value in flag_values(gh_arguments(words) or []):
                 if flag in TEXT_FLAGS:
                     yield expand(value)
+                    continue
+                if value == "-":
+                    fed = PLACEHOLDER.findall(" ".join(w for c in pipeline for w in c))
+                    yield from (heredocs[int(n)] for n in fed if heredocs[int(n)] in documents)
+                    continue
+                path = os.path.expanduser(value)
+                known = os.path.isabs(path) or not moved
+                path = os.path.join(cwd, path)
+                # A file this command also writes still holds the old text.
+                if known and os.path.isfile(path) and value not in written:
+                    with open(path, encoding="utf-8") as f:
+                        yield f.read()
                 else:
-                    path = os.path.expanduser(value)
-                    known = os.path.isabs(path) or not moved
-                    path = os.path.join(cwd, path)
-                    # A file this command also writes still holds the old text.
-                    if known and os.path.isfile(path) and value not in written:
-                        with open(path, encoding="utf-8") as f:
-                            yield f.read()
-                    else:
-                        yield from documents
-            i += 1
+                    yield from documents
 
 
 def findings(text, rules):
@@ -126,7 +170,7 @@ def findings(text, rules):
 def main():
     payload = json.load(sys.stdin)
     command = (payload.get("tool_input") or {}).get("command") or ""
-    if not re.search(r"\bgh\s+(pr|issue)\s", command):
+    if not re.search(r"\bgh\s", command):
         return
     try:
         rules = load_list()

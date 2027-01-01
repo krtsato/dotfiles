@@ -4,6 +4,10 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 fails=0
+# The commands below are data for the hook. Should a quoting mistake ever run
+# one, this stub answers instead of the real gh.
+mkdir "$work/bin"; printf '#!/bin/sh\necho "gh must not run" >&2; exit 97\n' >"$work/bin/gh"
+chmod +x "$work/bin/gh"; PATH="$work/bin:$PATH"
 run() { jq -n --arg c "$1" --arg d "$work" '{cwd:$d,tool_input:{command:$c}}' | "$here/wording-check.py"; }
 expect() { # deny|pass|warn, description, command
   out="$(run "$3")"
@@ -22,6 +26,28 @@ expect deny "title" 'gh pr create -t "変更要求を直す" -b ok'
 expect pass "compounds" 'gh pr comment 1 --body "閉鎖と連鎖と封鎖"'
 expect deny "compound and the word in one line" 'gh pr comment 1 --body "閉鎖した後に鎖をたどる"'
 expect pass "carrying a device out" 'gh pr comment 1 --body "端末を持ち出す手配"'
+expect pass "carrying documents out" 'gh pr comment 1 --body "社外に書類を持ち出す手順"'
+expect pass "shell comment" "# gh pr comment 1 --body '届け先'
+gh pr view 1"
+expect pass "gh as an argument" "echo gh pr comment 1 --body '届け先'"
+expect pass "unrelated heredoc" "cat <<'EOF'
+届け先
+EOF
+printf ok | gh pr comment 1 -F -"
+expect deny "heredoc through a pipe" "cat <<'EOF' | gh pr comment 1 -F -
+届け先
+EOF"
+expect deny "repo flag first" "gh -R o/r pr comment 1 -b '届け先'"
+expect deny "attached short flag" "gh pr comment 1 -b'届け先'"
+expect deny "after && and an assignment" "true 2>&1 && X=1 gh pr comment 1 -b '届け先' >/dev/null 2>&1"
+expect deny "command substitution" "u=\$(gh issue create --title a --body '届け先')"
+expect pass "nested fence" "gh pr comment 1 --body '
+${bt}${bt}${bt}${bt}md
+${bt}${bt}${bt}sh
+届け先
+${bt}${bt}${bt}
+${bt}${bt}${bt}${bt}
+'"
 expect pass "inline code" "gh pr comment 1 --body '${bt}届け先${bt} を直した'"
 expect pass "quoted mention" 'gh pr comment 1 --body "「届け先」を「連携先」に変えた"'
 expect deny "quoted longer phrase" 'gh pr comment 1 --body "「届け先の設定」を開く"'

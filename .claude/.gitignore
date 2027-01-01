@@ -4,6 +4,7 @@
 !agents/**
 !hooks
 !hooks/**
+hooks/__pycache__/
 !channels/discord/access.json
 !CLAUDE.md
 # AGENTS.md は CLAUDE.md への symlink。二重管理を避けるため実体を持たない。
