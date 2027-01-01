@@ -1,4 +1,4 @@
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 personality = "pragmatic"
 approval_policy = "on-request"
@@ -121,7 +121,7 @@ preventSleepWhileRunning = true
 "show-context-window-usage" = true
 composerPlainTextMode = false
 migratedFollowUpQueueToSteer = true
-conversationDetailMode = "STEPS_COMMANDS"
+conversationDetailMode = "STEPS_PROSE"
 
 [notice.model_migrations]
 "gpt-5.5" = "gpt-5.6-sol"
