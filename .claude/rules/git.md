@@ -57,6 +57,11 @@ git diff origin/main...HEAD | codex exec --ephemeral -s read-only -c approval_po
 - **会話の履歴は既定で残さない**（`--ephemeral`）。ユーザーが「履歴を残して」と頼んだとき、後で `codex exec resume` で議論を続けるとき、迷ったときは外す。後からは残せないので実行前に決め、外したら理由・会話の番号（`session id`）・再開の命令を報告する
 - **2 回目以降は、前回の指摘と対応（直した・見送った理由）を依頼文に書く。** 毎回まっさらな状態で始まる
 
+## マージの後
+
+マージされたら、誰がマージしても、**聞かずに local cleanup まで続ける**。枝は PR が `MERGED` なのを確かめてから消す。
+未コミットの変更がある worktree と、開いている PR の枝は残して報告する。
+
 ## GitHub の操作
 
 `gh` CLI を使う。GitHub MCP tool は、`gh` に同等のコマンドが無い操作のときだけ使う。
