@@ -172,6 +172,9 @@ def posted_texts(command, cwd):
     def resolve(value):
         return VARIABLE.sub(lambda m: variables.get(m.group(1) or m.group(2), m.group(0)), value)
 
+    def same_file(value, others):
+        return os.path.normpath(resolve(value)) in {os.path.normpath(resolve(other)) for other in others}
+
     def read(value):
         """Return the texts of a file, or the documents saved by this command
         when the file is a variable or is (re)written here."""
@@ -179,10 +182,10 @@ def posted_texts(command, cwd):
         path = os.path.expanduser(resolve(value))
         if os.path.isabs(path) or cwd:
             path = os.path.join(cwd or "/", path)
-            if os.path.isfile(path) and resolve(value) not in map(resolve, written):
+            if os.path.isfile(path) and not same_file(value, written):
                 with open(path, encoding="utf-8") as f:
                     texts.append(f.read())
-        if not texts or resolve(value) in map(resolve, appended):
+        if not texts or same_file(value, appended):
             texts += documents_in(c for p in pipelines for c in p if {">", ">>", "tee"} & set(c))
         return texts
 
@@ -238,11 +241,21 @@ def check_post(payload):
     }
 
 
-def new_lines(text, tool_input):
-    """Return the line numbers that hold the text of an edit, or None for all."""
+def new_lines(text, tool_input, patch):
+    """Return the line numbers an edit changed, or None for a whole new file."""
     new = tool_input.get("new_string")
     if new is None:
         return None
+    if patch:
+        lines = set()
+        for hunk in patch:
+            number = hunk["newStart"]
+            for line in hunk["lines"]:
+                if line.startswith("+"):
+                    lines.add(number)
+                number += line[:1] in ("+", " ")
+        return lines
+    # Without a patch, every line that holds the new text.
     lines, start = set(), text.find(new) if new else -1
     while start >= 0:
         first = text.count("\n", 0, start) + 1
@@ -258,7 +271,8 @@ def check_file(payload):
         return None
     with open(path, encoding="utf-8") as f:
         text = f.read()
-    lines = new_lines(text, tool_input)
+    response = payload.get("tool_response")
+    lines = new_lines(text, tool_input, response.get("structuredPatch") if isinstance(response, dict) else None)
     if not text.strip() or lines == set():
         return None
     found = [

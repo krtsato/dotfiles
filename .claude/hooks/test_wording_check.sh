@@ -121,6 +121,12 @@ gh pr comment 1 -F \"\$D/good.md\""
 expect deny "emphasis and link" 'gh pr comment 1 --body "*届け先* と [届け先](https://example.com)"'
 expect deny "text in an HTML tag" 'gh pr comment 1 --body "<details><summary>届け先</summary>"'
 expect deny "listed wording inside a longer quotation" 'gh pr comment 1 --body "「窓口サーバの設定」を開く"'
+expect deny "listed phrase inside a longer quotation" 'gh pr comment 1 --body "「CSV に持ち出す設定」を見直す"'
+expect deny "same file written two ways" "F=./good.md
+cat >> good.md <<'EOF'
+届け先
+EOF
+gh pr comment 1 -F \"\$F\""
 expect pass "quoted phrase" 'gh pr comment 1 --body "「CSV に持ち出す」を例に挙げる"'
 expect deny "file in a variable, appended by name" "F=good.md
 cat >> good.md <<'EOF'
@@ -155,6 +161,14 @@ expect_file pass "written clean file" good.md
 expect_file pass "not Markdown" doc.txt
 expect_file report "edit that adds the wording" doc.md "届け先を設定"
 expect_file pass "edit elsewhere in the file" doc.md "新しい行。"
+patched() { # description, first changed line, want
+  out="$(jq -n --arg f "$work/doc.md" --argjson n "$2" '{hook_event_name:"PostToolUse",tool_input:{file_path:$f,new_string:"設定"},
+    tool_response:{structuredPatch:[{newStart:$n,lines:["-旧","+新"]}]}}' | "$here/wording-check.py")"
+  case "$out" in *additionalContext*) got=report ;; '') got=pass ;; *) got=other ;; esac
+  if [ "$got" = "$3" ]; then echo "ok: $1"; else echo "FAIL: $1 (got $got, want $3)"; fails=$((fails + 1)); fi
+}
+patched "patch on the line with the wording" 3 report
+patched "patch on another line that shares the new text" 5 pass
 expect_file pass "deletion" doc.md ""
 WORDING_TEXTLINT=/nope expect_file warn "missing textlint is reported for files" doc.md
 
