@@ -120,6 +120,16 @@
         ]
       },
       {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/wording-check.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "*",
         "hooks": [
           {
@@ -186,12 +196,6 @@
       {
         "matcher": "Write|Edit",
         "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/.claude/hooks/textlint-ai-writing.sh\"",
-            "timeout": 30,
-            "statusMessage": "AI っぽい文章をチェック"
-          },
           {
             "type": "command",
             "command": "$HOME/.claude/hooks/plan-format.sh"

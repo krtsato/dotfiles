@@ -1,0 +1,65 @@
+#!/bin/bash
+# Tests for wording-check.py. Run: bash .claude/hooks/test_wording_check.sh
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
+fails=0
+run() { jq -n --arg c "$1" --arg d "$work" '{cwd:$d,tool_input:{command:$c}}' | "$here/wording-check.py"; }
+expect() { # deny|pass|warn, description, command
+  out="$(run "$3")"
+  case "$out" in *'"deny"'*) got=deny ;; *systemMessage*) got=warn ;; '') got=pass ;; *) got=other ;; esac
+  if [ "$got" = "$1" ]; then echo "ok: $2"; else echo "FAIL: $2 (got $got, want $1)"; fails=$((fails + 1)); fi
+}
+bt='`'
+
+# Sentences built around the wording the user rejected.
+expect deny "chain" 'gh pr comment 1 --body "3 つの処理を鎖でつなぐ"'
+expect deny "destination" 'gh issue create --title "x" --body "通知の届け先を設定する"'
+expect deny "export" 'gh pr edit 1 -b "CSV に持ち出す"'
+expect deny "wrap" 'gh pr review 1 --comment --body="Client を包んで並べる"'
+expect deny "title" 'gh pr create -t "変更要求を直す" -b ok'
+
+expect pass "compounds" 'gh pr comment 1 --body "閉鎖と連鎖と封鎖"'
+expect deny "compound and the word in one line" 'gh pr comment 1 --body "閉鎖した後に鎖をたどる"'
+expect pass "carrying a device out" 'gh pr comment 1 --body "端末を持ち出す手配"'
+expect pass "inline code" "gh pr comment 1 --body '${bt}届け先${bt} を直した'"
+expect pass "quoted mention" 'gh pr comment 1 --body "「届け先」を「連携先」に変えた"'
+expect deny "quoted longer phrase" 'gh pr comment 1 --body "「届け先の設定」を開く"'
+expect pass "fence and quote" "gh pr comment 1 --body '
+${bt}${bt}${bt}
+届け先
+${bt}${bt}${bt}
+> 届け先
+'"
+
+expect deny "heredoc in --body, with quotes inside" "gh pr create --title t --body \"\$(cat <<'EOF'
+He said \"it's\" 届け先
+EOF
+)\""
+expect deny "heredoc on stdin" "gh pr comment 1 --body-file - <<'EOF'
+届け先
+EOF"
+printf '届け先\n' >"$work/old.md"; printf '連携先\n' >"$work/good.md"
+expect deny "relative file" 'gh pr comment 1 -F old.md'
+expect pass "clean file" 'gh pr comment 1 --body-file good.md'
+expect deny "file written in the same command" "cat > \$F <<'EOF'
+届け先
+EOF
+gh pr comment 1 --body-file \"\$F\""
+expect pass "file rewritten in the same command" "cat > old.md <<'EOF'
+連携先
+EOF
+gh pr comment 1 --body-file old.md"
+expect pass "edit script" "python3 - <<'EOF'
+s.replace('届け先','連携先')
+EOF
+gh pr comment 1 --body-file \"\$F\""
+expect pass "after cd" 'cd /tmp && gh pr comment 1 -F old.md'
+
+expect pass "not a post" 'gh pr list --search 届け先'
+expect pass "other command" 'echo 届け先; gh pr view 1'
+expect pass "broken quoting" "gh pr comment 1 --body 'it"
+WORDING_LIST=/nope expect warn "missing list is reported" 'gh pr comment 1 --body ok'
+: >"$work/empty"; WORDING_LIST="$work/empty" expect warn "empty list is reported" 'gh pr comment 1 --body ok'
+
+if [ "$fails" -eq 0 ]; then echo "all tests passed"; else echo "$fails failed"; exit 1; fi
