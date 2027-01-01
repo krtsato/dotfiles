@@ -299,6 +299,10 @@
   "[csv]": {
     "editor.inlayHints.maximumLength": 0
   },
+  /* textlint */
+  "textlint.nodePath": "/Users/s11639/.local/share/mise/installs/npm-textlint/latest/node_modules",
+  "textlint.configPath": "/Users/s11639/dev/me/dotfiles/textlint/textlintrc.json",
+  "textlint.languages": ["markdown"],
   /* Claude Code */
   "claudeCode.preferredLocation": "panel",
   "claudeCode.selectedModel": "opus",

@@ -1,0 +1,9 @@
+{
+  "rules": {
+    "prh": {
+      "rulePaths": ["./wording.yml"],
+      "checkEmphasis": true,
+      "checkLink": true
+    }
+  }
+}

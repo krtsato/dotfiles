@@ -6,6 +6,8 @@ golangci-lint = "2.16.0"
 java = "latest"
 markdownlint-cli2 = "0.25.0"
 node = "latest"
+# `with` puts the rule next to textlint; listed on its own it is not found.
+"npm:textlint" = { version = "16.2.6", with = ["textlint-rule-prh@6.1.1"] }
 python = "latest"
 ruby = "latest"
 rust = "stable"
