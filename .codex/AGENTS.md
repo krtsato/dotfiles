@@ -113,7 +113,7 @@
 | Markdown を編集した後 | `~/.claude/rules/editing.md` |
 | 委譲する前 | `~/.claude/rules/delegation.md` |
 
-**読まずに進めない。** Git の運用・課題の立て方・変更要求の書き方・Markdown の検査は
+**読まずに進めない。** Git の運用・issue の立て方・PR の書き方・Markdown の検査は
 すべてこの正本に書いてある。
 
 ## マージ後 cleanup（自発的に実施）
