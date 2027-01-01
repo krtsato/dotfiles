@@ -119,12 +119,27 @@ cat > list.yml <<'EOF'
 EOF
 gh pr comment 1 -F \"\$D/good.md\""
 expect deny "emphasis and link" 'gh pr comment 1 --body "*届け先* と [届け先](https://example.com)"'
+expect deny "text in an HTML tag" 'gh pr comment 1 --body "<details><summary>届け先</summary>"'
+expect deny "listed wording inside a longer quotation" 'gh pr comment 1 --body "「窓口サーバの設定」を開く"'
+expect pass "quoted phrase" 'gh pr comment 1 --body "「CSV に持ち出す」を例に挙げる"'
+expect deny "file in a variable, appended by name" "F=good.md
+cat >> good.md <<'EOF'
+届け先
+EOF
+gh pr comment 1 -F \"\$F\""
+expect pass "file in a variable, rewritten by name" "F=old.md
+cat > old.md <<'EOF'
+連携先
+EOF
+gh pr comment 1 -F \"\$F\""
 expect pass "misheard caption" 'gh pr comment 1 --body "決鎖に向けて"'
 
 # A checker that cannot run says so.
 WORDING_TEXTLINT=/nope expect warn "missing textlint is reported" 'gh pr comment 1 --body ok'
 printf '{"rules":{"prh":{"rulePaths":["./broken.yml"]}}}' >"$work/broken.json"; printf 'x: [' >"$work/broken.yml"
 WORDING_CONFIG="$work/broken.json" expect warn "broken word list is reported" 'gh pr comment 1 --body ok'
+printf 'version: 1\nrules: []\n' >"$work/broken.yml"
+WORDING_CONFIG="$work/broken.json" expect warn "empty word list is reported" 'gh pr comment 1 --body ok'
 WORDING_TEXTLINT=/nope expect pass "other commands do not start textlint" 'ls'
 
 # Markdown files, after Write and Edit.

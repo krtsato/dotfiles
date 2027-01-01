@@ -38,6 +38,8 @@ CONFIG = os.environ.get("WORDING_CONFIG") or os.path.join(HERE, "../../textlint/
 MISE = os.path.expanduser("~/.local/share/mise/installs")
 # Called by path: a mise shim fails in a folder whose mise.toml is not trusted.
 TEXTLINT = os.environ.get("WORDING_TEXTLINT") or os.path.join(MISE, "npm-textlint/latest/node_modules/.bin/textlint")
+# Always checked as well. Finding nothing in it means the list was not applied.
+CANARY = "届け先"
 VERBS = {"pr": {"create", "edit", "comment", "review"}, "issue": {"create", "edit", "comment"}}
 TEXT_FLAGS = {"--title", "-t", "--body", "-b"}
 FILE_FLAGS = {"--body-file", "-F"}
@@ -47,6 +49,8 @@ HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(.*?)(?:\n[ \t]*\2(?=\
 INTERPRETER = re.compile(r"\b(python[\d.]*|node|ruby|perl|bash|zsh|sh)\b[^\n;&|]*$")
 # A quoted string or an escape (kept), or a comment (dropped).
 COMMENT = re.compile(r"""('[^']*'|"(?:\\.|[^"\\])*"|\\.)|(?<!\S)#[^\n]*""", re.S)
+# textlint skips the text of an HTML block, such as <summary>.
+HTML_TAG = re.compile(r"</?[A-Za-z][^<>\n]*>")
 VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
 PLACEHOLDER = re.compile(r"HEREDOC_(\d+)_")
 
@@ -58,10 +62,11 @@ class Unavailable(Exception):
 def lint(texts):
     """Return the textlint messages of each text."""
     with tempfile.TemporaryDirectory() as folder:
-        names = [f"{n}.md" for n in range(len(texts))]
-        for name, text in zip(names, texts):
+        names = [f"{n}.md" for n in range(len(texts) + 1)]
+        for name, text in zip(names, [*texts, CANARY]):
             with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
-                f.write(text)
+                # Same length, so that the columns still match. Spaces would indent.
+                f.write(HTML_TAG.sub(lambda m: "." * len(m.group(0)), text))
         env = dict(os.environ, PATH=os.environ.get("PATH", "") + os.pathsep + os.path.join(MISE, "node/latest/bin"))
         try:
             result = subprocess.run(
@@ -75,7 +80,9 @@ def lint(texts):
             reason = (result.stderr.strip() or result.stdout.strip() or "no output").splitlines()[0]
             raise Unavailable(reason[:200]) from error
     found = {os.path.basename(report["filePath"]): report["messages"] for report in reports}
-    return [found.get(name, []) for name in names]
+    if not found.get(names[-1]):
+        raise Unavailable(f"{CANARY} was not found: check textlint/wording.yml")
+    return [found.get(name, []) for name in names[:-1]]
 
 
 def describe(message):
@@ -172,10 +179,10 @@ def posted_texts(command, cwd):
         path = os.path.expanduser(resolve(value))
         if os.path.isabs(path) or cwd:
             path = os.path.join(cwd or "/", path)
-            if os.path.isfile(path) and value not in written:
+            if os.path.isfile(path) and resolve(value) not in map(resolve, written):
                 with open(path, encoding="utf-8") as f:
                     texts.append(f.read())
-        if not texts or value in appended:
+        if not texts or resolve(value) in map(resolve, appended):
             texts += documents_in(c for p in pipelines for c in p if {">", ">>", "tee"} & set(c))
         return texts
 

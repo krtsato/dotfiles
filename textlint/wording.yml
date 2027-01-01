@@ -3,6 +3,7 @@
 # 読むのは .claude/hooks/wording-check.py と VS Code の textlint 拡張。
 #
 # pattern の (?<!「)語|語(?!」) は、「語」とだけ書いて語そのものを話題にしている文を除く。
+# 「届け先」は消さない。wording-check.py が、一覧が効いているかを毎回この語で確かめる。
 # expected は説明文のこともあるので、textlint --fix は使わない。
 version: 1
 rules:
@@ -14,11 +15,11 @@ rules:
     pattern: /(?<![閉連封決「])鎖(?![骨国状])|(?<![閉連封決])鎖(?![骨国状」])/
     prh: コードに出てくる名前をそのまま書く
   - expected: 何を実行する処理かを文で書く
-    pattern: /(?<!「)包んで並べ/
+    pattern: /(?<!「)包んで並べ|包んで並べ(?!る?」)/
   - expected: 出力する
-    pattern: /(?:CSV|PDF|JSON|ファイル|データ|一覧|結果|図|表) ?(?:に|へ|を|として) ?持ち出(?:す|し|せ)/
+    pattern: /(?<!「)(?:CSV|PDF|JSON|ファイル|データ|一覧|結果|図|表) ?(?:に|へ|を|として) ?持ち出(?:す|し|せ)/
   - expected: 実際のサーバー名
-    pattern: /(?<!「)窓口サーバ/
+    pattern: /(?<!「)窓口サーバ|窓口サーバ(?!ー?」)/
   - expected: subscriber
     pattern: /(?<!「)受信プロセス|受信プロセス(?!」)/
     prh: 実際の名前をそのまま書く
