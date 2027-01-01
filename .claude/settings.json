@@ -114,7 +114,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"additionalContext\": \"[上流から考える] 着手前に順に問う: (1) これは何のためにあるか (2) いま誰のどの判断に使われるか (3) その判断は未決か。未決でなければ手を出さない / [plan の書式] 見出しの直後に要約、その後に <details> で詳細。最初からこの形で書く（後から要約を足さない）。要約は 150 字以上・表や箇条書きや太字で見て分かる形にし、詳細を開かなくても中身が分かる水準にする。実在する用語はそのまま書き、日本語に直すために言葉を作らない。見出しに （） を使わず、修飾は ` — ` で繋ぐ。\"}}'",
+            "command": "printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"additionalContext\": \"[上流から考える] 着手前に順に問う: (1) これは何のためにあるか (2) いま誰のどの判断に使われるか (3) その判断は未決か。未決でなければ手を出さない / [plan の書式] ~/.claude/rules/workflow.md の「計画ファイルの書式」に最初から従う。\"}}'",
             "statusMessage": "上流から考える"
           }
         ]
@@ -176,7 +176,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"[チャットは平易な言葉で] エージェント向けのファイル（コード/doc/plan）は詳細で専門的に書いてよい。人に見せる文書（PR/issue/Slack/共有文書）は短文で書く。チャットに書く文章は平易にする — チャットは全文が読まれるため。(1) 実在する用語はそのまま書き、読み手が知らないものには最初の 1 回だけ短い説明を添える。言い換えを作らない (2) 数値は必ず比較対象と一緒に出す (3) 判断を求めるときは「やらない場合どうなるか」を必ず添える (4) 書いた後に読み返し、自分で作った言い方と、理由が抜けた文を直す。詳細: ~/.claude/docs/plain-language.md\"}}'",
+            "command": "printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"[伝え方] ~/.claude/CLAUDE.md の「伝え方」に従う。とくに、実在する用語はそのまま書いて言い換えを作らない。数値は比較対象と一緒に出す。判断を求めるときは「やらない場合どうなるか」を添える。書いた後に、自分で作った言い方と、理由が抜けた文を直す。\"}}'",
             "statusMessage": "平易な言葉で説明する"
           }
         ]
