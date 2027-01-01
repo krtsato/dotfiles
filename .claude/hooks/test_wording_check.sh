@@ -172,4 +172,49 @@ patched "patch on another line that shares the new text" 5 pass
 expect_file pass "deletion" doc.md ""
 WORDING_TEXTLINT=/nope expect_file warn "missing textlint is reported for files" doc.md
 
+# Markdown written by a command: PreToolUse, then the change, then PostToolUse.
+export TMPDIR="$work/tmp"; mkdir "$TMPDIR"
+repo="$work/repo"; git init -q -b main "$repo"
+g() { git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+printf '元からある届け先\n' >"$repo/old.md"; g add -A; g commit -qm a
+git -C "$repo" update-ref refs/remotes/origin/main HEAD; git -C "$repo" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+n=0
+event() { # event name, command, tool name
+  jq -n --arg e "$1" --arg c "$2" --arg t "$3" --arg d "$repo" --arg i "id$n" \
+    '{hook_event_name:$e,tool_name:$t,tool_use_id:$i,session_id:"s",cwd:$d,tool_input:{command:$c}}' | "$here/wording-check.py"
+}
+expect_run() { # report|pass, description, command as the hook sees it, function that makes the change, tool name, event
+  n=$((n + 1)); event PreToolUse "$3" "${5:-Bash}" >/dev/null; "$4"
+  out="$(event "${6:-PostToolUse}" "$3" "${5:-Bash}")"
+  case "$out" in *additionalContext*) got=report ;; *systemMessage*) got=warn ;; '') got=pass ;; *) got=other ;; esac
+  if [ "$got" = "$1" ]; then echo "ok: $2"; else echo "FAIL: $2 (got $got, want $1)"; fails=$((fails + 1)); fi
+}
+mkdir "$work/out"
+c1() { printf '届け先 1\n' >"$work/out/a.md"; }
+expect_run report "redirect outside a repository" "O=$work/out; echo x > \"\$O/a.md\"" c1
+expect_run pass "the same line again" "O=$work/out; echo x > \"\$O/a.md\"" c1
+expect_run pass "reading only" "cat $work/out/a.md" true
+c2() { printf '届け先 2\n' >"$repo/script.md"; }
+expect_run report "script whose command has no path" "python3 gen.py" c2
+c3() { printf '追記\n' >>"$repo/old.md"; }
+expect_run pass "line that origin already has" "echo 追記 >> old.md" c3
+c4() { printf '新しい届け先\n' >>"$repo/old.md"; }
+expect_run report "new line in the same file" "sed -i '' s/a/b/ old.md" c4
+c5() { printf '届け先 5\n' >"$repo/done.md"; g add -A; g commit -qm b; }
+expect_run report "written and committed at once" "./update.sh && git commit -qam b" c5
+c6() { mkdir -p "$repo/sub"; printf '届け先 6\n' >"$repo/sub/日本語 の名前.md"; }
+expect_run report "untracked folder and a name with a space" "./gen" c6
+c7() { printf '届け先 7\n' >"$repo/patch.md"; }
+expect_run report "apply_patch of Codex" "*** Begin Patch
+*** Add File: patch.md
++届け先 7
+*** End Patch" c7 apply_patch
+c8() { printf '届け先 8\n' >"$repo/failed.md"; }
+expect_run report "command that failed after writing" "echo x > failed.md; false" c8 Bash PostToolUseFailure
+c9() { printf '連携先\n' >"$repo/clean.md"; }
+expect_run pass "clean file" "echo x > clean.md" c9
+WORDING_TEXTLINT=/nope expect_run pass "no Markdown written, textlint not started" "ls" true
+WORDING_TEXTLINT=/nope expect_run warn "missing textlint is reported for commands" "echo x > clean.md" c9
+[ -z "$(find "$TMPDIR" -name 'start-id*')" ] && echo "ok: start times are removed" || { echo "FAIL: start times remain"; fails=$((fails + 1)); }
+
 if [ "$fails" -eq 0 ]; then echo "all tests passed"; else echo "$fails failed"; exit 1; fi
