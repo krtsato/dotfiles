@@ -1,7 +1,7 @@
 {
   "rules": {
     "prh": {
-      "rulePaths": ["./wording.yml"],
+      "rulePaths": ["./wording.yaml"],
       "checkEmphasis": true,
       "checkLink": true
     }

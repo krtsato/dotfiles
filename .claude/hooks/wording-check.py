@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -S -E
 """Point out wording the user has already rejected, using textlint.
 
-The word list is textlint/wording.yml, shared with the VS Code extension. Only
+The word list is textlint/wording.yaml, shared with the VS Code extension. Only
 wording the user has rejected belongs there: a list of everything that might
 sound machine-written would flag normal Japanese.
 
@@ -102,7 +102,7 @@ def lint(texts):
             raise Unavailable(reason[:200]) from error
     found = {os.path.basename(report["filePath"]): report["messages"] for report in reports}
     if not found.get(names[-1]):
-        raise Unavailable(f"{CANARY} was not found: check textlint/wording.yml")
+        raise Unavailable(f"{CANARY} was not found: check textlint/wording.yaml")
     return [found.get(name, []) for name in names[:-1]]
 
 
