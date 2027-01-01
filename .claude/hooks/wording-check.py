@@ -354,7 +354,8 @@ def written_files(command, cwd, started):
         if os.path.isdir(folder) and folder not in folders:
             folders.append(folder)
     command = VARIABLE.sub(lambda m: variables.get(m.group(1) or m.group(2), m.group(0)), command)
-    words = NOT_PATH.split(command) + QUOTED.findall(command)
+    words = [word.replace("\0", " ") for word in NOT_PATH.split(command.replace("\\ ", "\0"))]
+    words += QUOTED.findall(command)
     names = {os.path.expanduser(word) for word in words if word.endswith(MARKDOWN)}
     paths = {os.path.join(folder, name) for folder in folders for name in names}
     globs = ["--", ":/*.md", ":/*.mdx", ":/*.markdown"]
@@ -409,7 +410,7 @@ def check_command(payload):
         lines = text.split("\n")
         for message in messages:
             line = lines[message["line"] - 1]
-            key = hashlib.sha256(f"{path}\0{line}".encode()).hexdigest()
+            key = hashlib.sha256(f"{path}\0{line}\0{message['column']}".encode()).hexdigest()
             if line.rstrip("\r") in known or key in seen:
                 continue
             keys.append(key)

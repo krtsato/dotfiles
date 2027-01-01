@@ -213,8 +213,14 @@ c8() { printf '届け先 8\n' >"$repo/failed.md"; }
 expect_run report "command that failed after writing" "echo x > failed.md; false" c8 Bash PostToolUseFailure
 c10() { printf '届け先 10\n' >"$work/out/Release Notes.md"; }
 expect_run report "quoted path with a space" "echo x > \"$work/out/Release Notes.md\"" c10
+c13() { printf '届け先 13\n' >"$work/out/Release Notes.md"; }
+expect_run report "path with an escaped space" "echo x > $work/out/Release\\ Notes.md" c13
+c14() { for _ in $(seq 21); do printf '届け先と'; done >"$repo/one-line.md"; }
+expect_run report "many findings in one line" "./gen" c14
+expect_run report "the rest of the line comes up next time" "./gen" c14
 c11() { printf '届け先 11\n' >"$work/out/home.md"; }
-HOME="$work" WORDING_TEXTLINT="$HOME/.local/share/mise/installs/npm-textlint/latest/node_modules/.bin/textlint" PATH="$PATH:$HOME/.local/share/mise/installs/node/latest/bin" \
+mise="$HOME/.local/share/mise/installs"
+HOME="$work" WORDING_TEXTLINT="$mise/npm-textlint/latest/node_modules/.bin/textlint" PATH="$PATH:$mise/node/latest/bin" \
   expect_run report "path under \$HOME" "echo x > \"\$HOME/out/home.md\"" c11
 c12() { for i in $(seq 25); do echo "届け先 12-$i"; done >"$repo/many.md"; }
 expect_run report "more findings than are shown" "./gen" c12
