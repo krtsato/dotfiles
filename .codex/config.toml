@@ -5,6 +5,10 @@ approval_policy = "on-request"
 approvals_reviewer = "auto_review"
 service_tier = "default"
 
+# A directory holding .mcp-root is the project root, so its .codex/config.toml
+# also covers the repositories below it (see dotfiles/mcp/).
+project_root_markers = [".mcp-root"]
+
 notify = ["$HOME/dev/me/dotfiles/.codex/computer-use/Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient", "turn-ended"]
 
 [features]
@@ -64,78 +68,13 @@ ysys.source = "https://github.com/yoyogi-systems/claude-marketplace.git"
 source_type = "local"
 source = "$HOME/.cache/codex-runtimes/codex-primary-runtime/plugins/openai-primary-runtime"
 
+# Shared servers are not listed here: dotfiles/mcp/apply.py writes them per place.
+# Only the ones Codex manages itself stay.
 [mcp_servers]
-notion.url = "https://mcp.notion.com/mcp"
-
-github.command = "sh"
-github.args = ["-c", "GITHUB_PERSONAL_ACCESS_TOKEN=$(gh auth token) exec docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN ghcr.io/github/github-mcp-server"]
-
-note.command = "docker"
-note.args = ["run", "-i", "--rm", "-e", "NOTE_COOKIES", "-e", "MAGAZINES_DIR=/magazines", "-v", "/Users/s11639/dev/me/mcp-note/magazines:/magazines", "mcp-note"]
-
-note.env.NOTE_COOKIES = "dummy..."
-
-stripe.url = "https://mcp.stripe.com"
-
-"awa-doc".command = "docker"
-"awa-doc".args = ["run", "--rm", "-i", "ghcr.io/awa/doc-mcp-server:latest"]
-
-"awa-slack".command = "docker"
-"awa-slack".args = ["run", "-i", "--rm", "-e", "AWS_SSM_SLACK_TOKEN_NAME", "-e", "AWS_REGION", "-v", "$HOME/.aws:/root/.aws:ro", "ghcr.io/awa/mcp-slack:latest"]
-
-"awa-slack".env = { AWS_SSM_SLACK_TOKEN_NAME = "/mcp-slack/bot-token", AWS_REGION = "ap-northeast-1" }
-
-"aws-mcp".command = "uvx"
-"aws-mcp".args = ["mcp-proxy-for-aws@latest", "https://aws-mcp.us-east-1.api.aws/mcp", "--metadata", "AWS_REGION=ap-northeast-1"]
-
-"awslabs.aws-api-mcp-server".command = "docker"
-"awslabs.aws-api-mcp-server".args = ["run", "--rm", "--interactive", "--env", "AWS_API_MCP_PROFILE_NAME=default", "--volume", "$HOME/.aws:/app/.aws", "public.ecr.aws/awslabs-mcp/awslabs/aws-api-mcp-server:latest"]
-
-"awslabs.aws-documentation-mcp-server".command = "docker"
-"awslabs.aws-documentation-mcp-server".args = ["run", "--rm", "--interactive", "--env", "FASTMCP_LOG_LEVEL=ERROR", "--env", "AWS_DOCUMENTATION_PARTITION=aws", "mcp/aws-documentation:latest"]
-
-"astro-docs".command = "npx"
-"astro-docs".args = ["mcp-remote", "https://mcp.docs.astro.build/mcp"]
-
-"cloudflare-docs".command = "npx"
-"cloudflare-docs".args = ["mcp-remote", "https://docs.mcp.cloudflare.com/mcp"]
-
-"hono-docs".command = "npx"
-"hono-docs".args = ["mcp-remote", "https://hono-docs-mcp.yusukebe.workers.dev/mcp"]
-
-"simply-rag".url = "https://rag.simply.dev/search"
-
-"simply-rag".http_headers."x-api-key" = "dummy..."
-
-canva.url = "https://mcp.canva.com/mcp"
-
-drawio.command = "npx"
-drawio.args = ["-y", "@drawio/mcp"]
-
-docbase.url = "https://mcp.docbase.io/mcp"
-
-bigquery.command = "npx"
-bigquery.args = ["--registry", "https://mcp-repository.ai-ope.com", "@ca-ai-ope/mcp-bigquery-server", "--project-id", "warm-calculus-736", "--location", "US", "--max-bytes-threshold", "10GB"]
-
-bigquery.env.npm_config_force = "true"
-bigquery.env.npm_config_prefer_online = "true"
-
-mise.command = "mise"
-mise.args = ["mcp"]
-
-mise.env.MISE_EXPERIMENTAL = "1"
-
-terraform.command = "docker"
-terraform.args = ["run", "-i", "--rm", "hashicorp/terraform-mcp-server:latest"]
-
-tradingview.command = "docker"
-tradingview.args = ["run", "-i", "--rm", "mcp-tradingview"]
-
 "computer-use".command = "./Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient"
 "computer-use".args = ["mcp"]
 "computer-use".cwd = "."
 "computer-use".enabled = false
-
 cua_repl.command = "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"
 cua_repl.enabled = false
 
