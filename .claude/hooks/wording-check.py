@@ -50,6 +50,7 @@ TEXTLINT = os.environ.get("WORDING_TEXTLINT") or os.path.join(MISE, "npm-textlin
 CANARY = "届け先"
 STATE = os.path.join(os.environ.get("TMPDIR") or "/tmp", f"wording-check-{os.getuid()}")
 MAX_BYTES = 1_000_000
+SHOWN = 20
 VERBS = {"pr": {"create", "edit", "comment", "review"}, "issue": {"create", "edit", "comment"}}
 TEXT_FLAGS = {"--title", "-t", "--body", "-b"}
 FILE_FLAGS = {"--body-file", "-F"}
@@ -64,7 +65,11 @@ HTML_TAG = re.compile(r"</?[A-Za-z][^<>\n]*>")
 VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
 ASSIGNMENT = re.compile(r"""(?:^|[\s;&(])(\w+)=(?:"([^"\n]*)"|'([^'\n]*)'|([^\s;&|()"']+))""")
 FOLDER = re.compile(r"""(?:^|[\s;&(])(?:cd|git\s+-C)\s+(?:"([^"\n]*)"|'([^'\n]*)'|([^\s;&|()"']+))""")
-MARKDOWN_PATH = re.compile(r"""[^\s"'`<>|;&()=,:*?\[\]]+\.(?:md|markdown|mdx)\b""")
+MARKDOWN = (".md", ".markdown", ".mdx")
+# Split and test the end, instead of searching for a path: a search takes
+# seconds on a long run without spaces, such as Base64.
+NOT_PATH = re.compile(r"""[\s"'`<>|;&()=,:*?\[\]]+""")
+QUOTED = re.compile(r"""["']([^"'\n]*)["']""")
 PLACEHOLDER = re.compile(r"HEREDOC_(\d+)_")
 
 
@@ -232,6 +237,8 @@ def posted_texts(command, cwd):
 
 
 def check_post(payload):
+    if payload.get("tool_name") == "apply_patch":  # A patch, not a shell command.
+        return None
     command = (payload.get("tool_input") or {}).get("command") or ""
     if not re.search(r"\bgh\s", command):
         return None
@@ -285,7 +292,7 @@ def new_lines(text, tool_input, patch):
 def check_file(payload):
     tool_input = payload.get("tool_input") or {}
     path = tool_input.get("file_path") or ""
-    if not path.endswith((".md", ".markdown", ".mdx")) or not os.path.isfile(path):
+    if not path.endswith(MARKDOWN) or not os.path.isfile(path):
         return None
     with open(path, encoding="utf-8") as f:
         text = f.read()
@@ -331,7 +338,7 @@ def git(folder, *arguments):
 
 def written_files(command, cwd, started):
     """Return the Markdown files that the command wrote."""
-    variables = {}
+    variables = {"HOME": os.path.expanduser("~")}
 
     def resolve(groups):
         value = next((group for group in groups if group is not None), "")
@@ -347,7 +354,8 @@ def written_files(command, cwd, started):
         if os.path.isdir(folder) and folder not in folders:
             folders.append(folder)
     command = VARIABLE.sub(lambda m: variables.get(m.group(1) or m.group(2), m.group(0)), command)
-    names = {os.path.expanduser(name) for name in MARKDOWN_PATH.findall(command)}
+    words = NOT_PATH.split(command) + QUOTED.findall(command)
+    names = {os.path.expanduser(word) for word in words if word.endswith(MARKDOWN)}
     paths = {os.path.join(folder, name) for folder in folders for name in names}
     globs = ["--", ":/*.md", ":/*.mdx", ":/*.markdown"]
     for folder in folders:
@@ -409,15 +417,15 @@ def check_command(payload):
     if not found:
         return None
     with open(log, "a", encoding="utf-8") as f:
-        f.write("\n".join(keys) + "\n")
+        f.write("\n".join(keys[:SHOWN]) + "\n")  # The rest come up next time.
     return {
         "hookEventName": payload["hook_event_name"],
         "additionalContext": (
             "[指摘済みの言い方] いま書いた Markdown に、ユーザーが以前に直すよう求めた言い方があります。"
             "自分が書いた行だけ、文の意味を保って書き直してください。"
             "元データや、語そのものを話題にしている文は、そのままで構いません。\n"
-            + "\n".join(found[:20])
-            + (f"\n（ほか {len(found) - 20} 件）" if len(found) > 20 else "")
+            + "\n".join(found[:SHOWN])
+            + (f"\n（ほか {len(found) - SHOWN} 件）" if len(found) > SHOWN else "")
         ),
     }
 

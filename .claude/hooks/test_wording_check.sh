@@ -211,6 +211,21 @@ expect_run report "apply_patch of Codex" "*** Begin Patch
 *** End Patch" c7 apply_patch
 c8() { printf '届け先 8\n' >"$repo/failed.md"; }
 expect_run report "command that failed after writing" "echo x > failed.md; false" c8 Bash PostToolUseFailure
+c10() { printf '届け先 10\n' >"$work/out/Release Notes.md"; }
+expect_run report "quoted path with a space" "echo x > \"$work/out/Release Notes.md\"" c10
+c11() { printf '届け先 11\n' >"$work/out/home.md"; }
+HOME="$work" WORDING_TEXTLINT="$HOME/.local/share/mise/installs/npm-textlint/latest/node_modules/.bin/textlint" PATH="$PATH:$HOME/.local/share/mise/installs/node/latest/bin" \
+  expect_run report "path under \$HOME" "echo x > \"\$HOME/out/home.md\"" c11
+c12() { for i in $(seq 25); do echo "届け先 12-$i"; done >"$repo/many.md"; }
+expect_run report "more findings than are shown" "./gen" c12
+expect_run report "the rest come up next time" "./gen" c12
+expect_run pass "nothing is left after that" "./gen" c12
+out="$(event PreToolUse "*** Update File: x.md
+ gh issue comment 1 --body 届け先" apply_patch)"
+[ -z "$out" ] && echo "ok: a patch is not read as a command" || { echo "FAIL: a patch is read as a command"; fails=$((fails + 1)); }
+event PreToolUse "" Bash >/dev/null
+long="$(head -c 60000 /dev/zero | tr '\0' a)"; SECONDS=0; event PostToolUse "$long" Bash >/dev/null
+[ "$SECONDS" -lt 2 ] && echo "ok: long run without spaces" || { echo "FAIL: long run took ${SECONDS}s"; fails=$((fails + 1)); }
 c9() { printf '連携先\n' >"$repo/clean.md"; }
 expect_run pass "clean file" "echo x > clean.md" c9
 WORDING_TEXTLINT=/nope expect_run pass "no Markdown written, textlint not started" "ls" true
