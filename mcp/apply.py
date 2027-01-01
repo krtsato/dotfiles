@@ -18,7 +18,9 @@ Exit 3 means only that values are missing: expected on a new Mac until they are
 carried over. Servers that need them are left out of a place written for the
 first time; a place written before stays as it is.
 
-Runs on the Python 3.9 that ships with macOS, standard library only.
+Standard library only, Python 3.9+: /usr/bin/python3 works once the Command Line
+Tools are installed (Homebrew brings them). Python rather than sh because
+approve.py has to read TOML, which jq cannot.
 """
 import json
 import os
