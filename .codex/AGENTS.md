@@ -109,7 +109,7 @@
 | --- | --- |
 | **毎回** | `~/.claude/CLAUDE.md` — 伝え方・原則・文脈の使い方 |
 | 計画を書く前・コード変更を始める前 | `~/.claude/rules/workflow.md` |
-| commit・PR を出す前 | `~/.claude/rules/git.md` |
+| commit・PR を出す前、**PR がマージされた後、local cleanup を頼まれたとき** | `~/.claude/rules/git.md` |
 | Markdown を編集した後 | `~/.claude/rules/editing.md` |
 | 委譲する前 | `~/.claude/rules/delegation.md` |
 
@@ -118,12 +118,8 @@
 
 ## マージ後 cleanup（自発的に実施）
 
-PR がマージされたら、指示を待たずに次を実施して結果を報告する:
-
-1. local main（デフォルトブランチ）を最新化
-2. マージ済みブランチを削除
-3. 対応する worktree の Claude セッションを削除
-4. 対応する worktree を削除
+PR がマージされたら、指示を待たずに `~/.claude/rules/git.md` の「マージの後」に従い、結果を報告する。
+worktree を消す前に、対応する Claude セッションを専用 cleanup スクリプトで削除する（上の「Claude CLI」）。
 
 ## 長時間タスクの進捗報告
 
