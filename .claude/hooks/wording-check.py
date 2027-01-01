@@ -39,6 +39,8 @@ OPERATORS = ";&|()<>\n"
 
 HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(.*?)(?:\n[ \t]*\2(?=\s|\)|$)|\Z)", re.S)
 INTERPRETER = re.compile(r"\b(python[\d.]*|node|ruby|perl|bash|zsh|sh)\b[^\n;&|]*$")
+# A quoted string or an escape (kept), or a comment (dropped).
+COMMENT = re.compile(r"""('[^']*'|"(?:\\.|[^"\\])*"|\\.)|(?<!\S)#[^\n]*""", re.S)
 FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,}).*?(?:^[ \t]*\1|\Z)", re.S | re.M)
 PLACEHOLDER = re.compile(r"HEREDOC_(\d+)_")
 INLINE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
@@ -67,7 +69,7 @@ def split_command(command):
         heredocs.append(match.group(4))
         return f" HEREDOC_{len(heredocs) - 1}_ {match.group(3)}\n"
 
-    command = HEREDOC.sub(stash, command).replace("\\\n", " ")
+    command = COMMENT.sub(lambda m: m.group(1) or "", HEREDOC.sub(stash, command)).replace("\\\n", " ")
     lexer = shlex.shlex(command, posix=True, punctuation_chars=OPERATORS)
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
@@ -77,19 +79,14 @@ def split_command(command):
 
 def split_pipelines(tokens):
     """Yield pipelines as lists of commands, each a list of tokens."""
-    pipeline, words, comment = [], [], False
+    pipeline, words = [], []
     for token in tokens + ["\n"]:
-        if comment and "\n" not in token:
-            continue
-        comment = False
         if set(token) <= set(OPERATORS) and not set(token) <= set("<>") and token not in (">&", "<&", "&>"):
             pipeline.append(words)
             words = []
             if token not in ("|", "|&"):
                 yield pipeline
                 pipeline = []
-        elif token.startswith("#"):
-            comment = True
         else:
             words.append(token)
 
@@ -126,32 +123,44 @@ def flag_values(arguments):
 
 def posted_texts(command, cwd):
     tokens, heredocs, documents = split_command(command)
+    pipelines = list(split_pipelines(tokens))
     written = {b for a, b in zip(tokens, tokens[1:]) if a in (">", ">>")}
-    moved = False
 
     def expand(value):
         return PLACEHOLDER.sub(lambda m: heredocs[int(m.group(1))], value)
 
-    for pipeline in split_pipelines(tokens):
-        for words in pipeline:
-            moved = moved or words[:1] == ["cd"]
+    def documents_in(commands):
+        fed = PLACEHOLDER.findall(" ".join(word for words in commands for word in words))
+        return [heredocs[int(n)] for n in fed if heredocs[int(n)] in documents]
+
+    def read(value):
+        """Return the texts of a file, or the documents saved by this command
+        when the file is a variable or is (re)written here."""
+        path = os.path.expanduser(value)
+        if os.path.isabs(path) or cwd:
+            path = os.path.join(cwd or "/", path)
+            if os.path.isfile(path) and value not in written:
+                with open(path, encoding="utf-8") as f:
+                    return [f.read()]
+        return documents_in(c for p in pipelines for c in p if {">", ">>", "tee"} & set(c))
+
+    for pipeline in pipelines:
+        for position, words in enumerate(pipeline):
+            if words[:1] == ["cd"]:
+                target = os.path.expanduser(words[1]) if len(words) > 1 else "~"
+                # An unknown folder makes later relative paths unknown too.
+                cwd = os.path.join(cwd or "/", target) if cwd or os.path.isabs(target) else None
+                if cwd and not os.path.isdir(cwd):
+                    cwd = None
             for flag, value in flag_values(gh_arguments(words) or []):
                 if flag in TEXT_FLAGS:
                     yield expand(value)
-                    continue
-                if value == "-":
-                    fed = PLACEHOLDER.findall(" ".join(w for c in pipeline for w in c))
-                    yield from (heredocs[int(n)] for n in fed if heredocs[int(n)] in documents)
-                    continue
-                path = os.path.expanduser(value)
-                known = os.path.isabs(path) or not moved
-                path = os.path.join(cwd, path)
-                # A file this command also writes still holds the old text.
-                if known and os.path.isfile(path) and value not in written:
-                    with open(path, encoding="utf-8") as f:
-                        yield f.read()
+                elif value != "-":
+                    yield from read(value)
+                elif "<" in words[:-1]:
+                    yield from read(words[words.index("<") + 1])
                 else:
-                    yield from documents
+                    yield from documents_in([words]) or documents_in(pipeline[:position])
 
 
 def findings(text, rules):

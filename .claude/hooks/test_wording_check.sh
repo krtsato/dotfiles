@@ -80,7 +80,21 @@ expect pass "edit script" "python3 - <<'EOF'
 s.replace('届け先','連携先')
 EOF
 gh pr comment 1 --body-file \"\$F\""
-expect pass "after cd" 'cd /tmp && gh pr comment 1 -F old.md'
+expect pass "after cd to a folder without the file" 'cd / && gh pr comment 1 -F old.md'
+mkdir "$work/sub"; printf '届け先\n' >"$work/sub/body.md"
+expect deny "after cd to the folder of the file" 'cd sub && gh pr comment 1 -F body.md'
+expect pass "after cd to an unknown folder" 'cd "$D" && gh pr comment 1 -F old.md'
+expect deny "body starting with a heading" "gh pr comment 1 --body '# 届け先'"
+expect deny "heading inside double quotes" 'gh pr comment 1 --body "ok
+# 届け先"'
+expect deny "stdin from a file" 'gh pr comment 1 -F - < old.md'
+expect pass "heredoc after the pipe" "printf ok | gh pr comment 1 -F - | cat <<'EOF'
+届け先
+EOF"
+expect pass "heredoc only shown, file unknown" "cat <<'EOF'
+届け先
+EOF
+gh pr comment 1 -F \"\$F\""
 
 expect pass "not a post" 'gh pr list --search 届け先'
 expect pass "other command" 'echo 届け先; gh pr view 1'
