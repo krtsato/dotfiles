@@ -8,7 +8,7 @@
 
 ```sh
 find ~/.claude/projects -path '*/memory/*.md' ! -name MEMORY.md -exec grep -H -m1 '^description:' {} +
-find ~/.claude/projects -path '*/memory/*.md' -newermt "@$LAST_RUN"   # 前回以降に更新されたもの
+find ~/.claude/projects -path '*/memory/*.md' -mmin "-$(((START - LAST_RUN) / 60 + 1))"   # 前回以降に更新されたもの
 ```
 
 ## 対象ログ一覧
