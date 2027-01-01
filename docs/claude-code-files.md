@@ -42,7 +42,7 @@ Claude Code が読み書きするファイルの置き場と役割。**直す前
 | `rules/` | 常に効く規則（委譲・作業の進め方・git・編集） | **毎回** |
 | `docs/` | 根拠・実測・却下した案。エージェントが判断に迷ったときに開く | 必要なときだけ |
 | `settings.json` | Claude Code の本体の設定（下表） | **毎回** |
-| `hooks/` | `settings.json` の `hooks` から呼ばれるスクリプト（計画の書式の検査、`gh` で投稿する文の語の検査、振り返りの時期の知らせ） | 該当の操作のたび |
+| `hooks/` | `settings.json` の `hooks` から呼ばれるスクリプト（計画の書式の検査、`gh` の投稿と Markdown の語の検査、振り返りの時期の知らせ） | 該当の操作のたび |
 | `agents/` | サブエージェントの定義（`researcher`・`implementer`・`reviewer`） | 呼び出したとき |
 | `commands/` | スラッシュコマンド（`/git-commit`） | 呼び出したとき |
 | `skills/` | 自作の skill。Codex からは `.codex/skills/<名前>` の相対リンクで同じものを使う | 依頼が合ったとき |

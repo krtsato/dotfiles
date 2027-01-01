@@ -108,7 +108,39 @@ gh pr comment 1 -F \"\$F\""
 expect pass "not a post" 'gh pr list --search 届け先'
 expect pass "other command" 'echo 届け先; gh pr view 1'
 expect pass "broken quoting" "gh pr comment 1 --body 'it"
-WORDING_LIST=/nope expect warn "missing list is reported" 'gh pr comment 1 --body ok'
-: >"$work/empty"; WORDING_LIST="$work/empty" expect warn "empty list is reported" 'gh pr comment 1 --body ok'
+expect deny "file in a variable set by the same command" "S=\$PWD; D=$work
+cat > other.md <<'EOF'
+ok
+EOF
+gh pr comment 1 -F \"\$D/old.md\""
+expect pass "clean file in a variable, listed wording saved elsewhere" "D=$work
+cat > list.yml <<'EOF'
+届け先
+EOF
+gh pr comment 1 -F \"\$D/good.md\""
+expect deny "emphasis and link" 'gh pr comment 1 --body "*届け先* と [届け先](https://example.com)"'
+expect pass "misheard caption" 'gh pr comment 1 --body "決鎖に向けて"'
+
+# A checker that cannot run says so.
+WORDING_TEXTLINT=/nope expect warn "missing textlint is reported" 'gh pr comment 1 --body ok'
+printf '{"rules":{"prh":{"rulePaths":["./broken.yml"]}}}' >"$work/broken.json"; printf 'x: [' >"$work/broken.yml"
+WORDING_CONFIG="$work/broken.json" expect warn "broken word list is reported" 'gh pr comment 1 --body ok'
+WORDING_TEXTLINT=/nope expect pass "other commands do not start textlint" 'ls'
+
+# Markdown files, after Write and Edit.
+expect_file() { # report|pass|warn, description, file name, new_string (omit for Write)
+  out="$(jq -n --arg f "$work/$3" --arg n "${4-}" --argjson edit "$([ $# -gt 3 ] && echo true || echo false)" \
+    '{hook_event_name:"PostToolUse",tool_input:({file_path:$f}+(if $edit then {new_string:$n} else {} end))}' | "$here/wording-check.py")"
+  case "$out" in *additionalContext*) got=report ;; *systemMessage*) got=warn ;; '') got=pass ;; *) got=other ;; esac
+  if [ "$got" = "$1" ]; then echo "ok: $2"; else echo "FAIL: $2 (got $got, want $1)"; fails=$((fails + 1)); fi
+}
+printf '# 見出し\n\n通知の届け先を設定する。\n\n新しい行。\n' >"$work/doc.md"; cp "$work/doc.md" "$work/doc.txt"
+expect_file report "written file" doc.md
+expect_file pass "written clean file" good.md
+expect_file pass "not Markdown" doc.txt
+expect_file report "edit that adds the wording" doc.md "届け先を設定"
+expect_file pass "edit elsewhere in the file" doc.md "新しい行。"
+expect_file pass "deletion" doc.md ""
+WORDING_TEXTLINT=/nope expect_file warn "missing textlint is reported for files" doc.md
 
 if [ "$fails" -eq 0 ]; then echo "all tests passed"; else echo "$fails failed"; exit 1; fi
