@@ -42,7 +42,7 @@ Claude Code が読み書きするファイルの置き場と役割。**直す前
 | `rules/` | 常に効く規則（委譲・作業の進め方・git・編集） | **毎回** |
 | `docs/` | 根拠・実測・却下した案。エージェントが判断に迷ったときに開く | 必要なときだけ |
 | `settings.json` | Claude Code の本体の設定（下表） | **毎回** |
-| `hooks/` | `settings.json` の `hooks` から呼ばれるスクリプト（計画の書式の検査、文章の検査） | 該当の操作のたび |
+| `hooks/` | `settings.json` の `hooks` から呼ばれるスクリプト（計画の書式の検査、文章の検査、振り返りの時期の知らせ） | 該当の操作のたび |
 | `agents/` | サブエージェントの定義（`researcher`・`implementer`・`reviewer`） | 呼び出したとき |
 | `commands/` | スラッシュコマンド（`/git-commit`） | 呼び出したとき |
 | `skills/` | 自作の skill。Codex からは `.codex/skills/<名前>` の相対リンクで同じものを使う | 依頼が合ったとき |
@@ -78,6 +78,7 @@ Claude Code は、決まった置き場を `cleanupPeriodDays`（既定 30 日�
 | `plugins/` | 取り込んだプラグイン | `claude plugin` に任せる。消さない |
 | `history.jsonl`・`stats-cache.json` | 入力した依頼の履歴・使用量の集計 | 自動では消えない |
 | `cache/`・`remote-settings*`・`policy-limits*` | Claude Code の内部の写し | 自動で取り直される。触らない |
+| `skills/harvest-lessons/.last-run` | 振り返りを最後に始めた時刻（1 行）。15 日を超えると `hooks/harvest-reminder.sh` が会話の開始時に知らせる | 上書きされるので増えない |
 | `settings.local.json` | 削除済み（中身は退避した `~/.mcp.json` の許可だけだった） | — |
 
 会話の記録は暗号化されていない。道具が読んだ値（`.env` の中身など）もそのまま残る。

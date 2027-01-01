@@ -1,6 +1,15 @@
 # ログの形式と抽出方法
 
-`harvest-lessons` が読む 4 つのログファイルのスキーマと、抽出コマンドの例をまとめる。
+`harvest-lessons` が読む記憶と 4 つのログファイルの形式、抽出コマンドの例をまとめる。
+
+## 記憶
+
+1 ファイルに 1 つの事実。先頭の `description` が要約なので、まずこれだけを一覧にする。
+
+```sh
+find ~/.claude/projects -path '*/memory/*.md' ! -name MEMORY.md -exec grep -H -m1 '^description:' {} +
+find ~/.claude/projects -path '*/memory/*.md' -mmin "-$(((START - LAST_RUN) / 60 + 1))"   # 前回以降に更新されたもの
+```
 
 ## 対象ログ一覧
 
@@ -24,7 +33,7 @@
 抽出例（前回実行時刻 `$LAST_RUN` 以降のプロンプトを抽出する）:
 
 ```sh
-jq -c --argjson since "$LAST_RUN" 'select(.ts > $since)' ~/.codex/history.jsonl
+jq -c --argjson since "$LAST_RUN" --argjson until "$START" 'select(.ts > $since and .ts <= $until)' ~/.codex/history.jsonl
 ```
 
 ## Claude Code プロンプト履歴（`~/.claude/history.jsonl`）
@@ -38,7 +47,7 @@ jq -c --argjson since "$LAST_RUN" 'select(.ts > $since)' ~/.codex/history.jsonl
 抽出例:
 
 ```sh
-jq -c --argjson since "$LAST_RUN" 'select((.timestamp | if type == "number" then (if . > 1e11 then . / 1000 else . end) else (fromdateiso8601? // 0) end) > $since)' ~/.claude/history.jsonl
+jq -c --argjson since "$LAST_RUN" --argjson until "$START" '((.timestamp | if type == "number" then (if . > 1e11 then . / 1000 else . end) else (fromdateiso8601? // 0) end)) as $t | select($t > $since and $t <= $until)' ~/.claude/history.jsonl
 ```
 
 ## セッション全文（`rollout-*.jsonl` / session jsonl）

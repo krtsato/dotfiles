@@ -21,6 +21,8 @@
 # ここで持つと同期のたびに数万行の差分になる。自作の skill は上の !skills/**/* で追跡する。
 skills/synced/
 skills/.trash/
+# 振り返りを最後に始めた時刻。この Mac だけの状態。
+skills/harvest-lessons/.last-run
 
 # Symlink created by `mdreview setup`; it points outside this repo, so
 # committing it would leave a broken link on every other machine.
