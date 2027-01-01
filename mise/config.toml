@@ -1,5 +1,5 @@
 [tools]
-arbitre = "3.2.0"
+arbitre = "3.3.0"
 flutter = "latest"
 go = "latest"
 golangci-lint = "2.16.0"
