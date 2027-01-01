@@ -35,7 +35,7 @@ textlint が次の場面で調べる。コード・引用と、語だけを「�
 | --- | --- |
 | `gh` で PR・issue・コメントを書く直前 | 差し戻す（`~/.claude/hooks/wording-check.py`） |
 | Claude Code・Codex が `.md` を書いた直後 | 該当する行を知らせる（同上）。Bash から書いた場合も含む |
-| VS Code で Markdown を保存したとき | 波線を出す（拡張 `3w36zj6.textlint`） |
+| VS Code で Markdown を開いたとき・保存したとき | 波線を出す（拡張 `3w36zj6.textlint`）。開いているフォルダの中のファイルだけが対象 |
 
 普通の意味でも使う語（「棚」「見張り」など）は入れない。
 
