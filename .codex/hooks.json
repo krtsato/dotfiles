@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/wording-check.py\"",
+            "timeout": 15,
+            "statusMessage": "指摘済みの言い方を調べる"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/wording-check.py\"",
+            "timeout": 15,
+            "statusMessage": "指摘済みの言い方を調べる"
+          }
+        ]
+      }
+    ]
+  }
+}

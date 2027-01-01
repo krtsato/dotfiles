@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -S -E
 """Point out wording the user has already rejected, using textlint.
 
 The word list is textlint/wording.yml, shared with the VS Code extension. Only
@@ -14,9 +14,18 @@ than reported afterwards, because by then other people can already read it.
             except scripts (they also hold the wording they remove).
   Passed:   `gh api`, and text that is in neither place. It is not known here.
 
-PostToolUse (Write|Edit): report it in the Markdown just written. After an edit
+PostToolUse (Write|Edit of Claude Code): report it in the Markdown just written. After an edit
 only the lines that hold the new text are reported, so wording that was already
 in the file does not come back on every edit.
+
+PostToolUse (Bash, and apply_patch of Codex): report it in the Markdown the
+command wrote. PreToolUse notes the start time, and a file counts as written
+when it is newer. bashEditDiff of Claude Code is not used: it listed 140 of
+1,609 such writes. Candidates are the paths in the command, `git status`, and
+the commits the command made. Lines that origin/HEAD already has, and lines
+already reported in the session, are left out.
+  Missed:   files written later by a background command, and files outside the
+            repository whose path is not in the command.
 
 textlint leaves out code and quoted blocks, so the wording can be discussed.
 
@@ -25,13 +34,12 @@ checker that stops working silently looks the same as one that finds nothing.
 Any other failure exits 0. A checker must never break the turn.
 """
 
+# This runs before and after every Bash command. Modules that only some paths
+# need are imported there, and -S -E skips the site packages.
 import json
 import os
 import re
-import shlex
-import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 CONFIG = os.environ.get("WORDING_CONFIG") or os.path.join(HERE, "../../textlint/textlintrc.json")
@@ -40,6 +48,9 @@ MISE = os.path.expanduser("~/.local/share/mise/installs")
 TEXTLINT = os.environ.get("WORDING_TEXTLINT") or os.path.join(MISE, "npm-textlint/latest/node_modules/.bin/textlint")
 # Always checked as well. Finding nothing in it means the list was not applied.
 CANARY = "届け先"
+STATE = os.path.join(os.environ.get("TMPDIR") or "/tmp", f"wording-check-{os.getuid()}")
+MAX_BYTES = 1_000_000
+SHOWN = 20
 VERBS = {"pr": {"create", "edit", "comment", "review"}, "issue": {"create", "edit", "comment"}}
 TEXT_FLAGS = {"--title", "-t", "--body", "-b"}
 FILE_FLAGS = {"--body-file", "-F"}
@@ -52,6 +63,13 @@ COMMENT = re.compile(r"""('[^']*'|"(?:\\.|[^"\\])*"|\\.)|(?<!\S)#[^\n]*""", re.S
 # textlint skips the text of an HTML block, such as <summary>.
 HTML_TAG = re.compile(r"</?[A-Za-z][^<>\n]*>")
 VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
+ASSIGNMENT = re.compile(r"""(?:^|[\s;&(])(\w+)=(?:"([^"\n]*)"|'([^'\n]*)'|([^\s;&|()"']+))""")
+FOLDER = re.compile(r"""(?:^|[\s;&(])(?:cd|git\s+-C)\s+(?:"([^"\n]*)"|'([^'\n]*)'|([^\s;&|()"']+))""")
+MARKDOWN = (".md", ".markdown", ".mdx")
+# Split and test the end, instead of searching for a path: a search takes
+# seconds on a long run without spaces, such as Base64.
+NOT_PATH = re.compile(r"""[\s"'`<>|;&()=,:*?\[\]]+""")
+QUOTED = re.compile(r"""["']([^"'\n]*)["']""")
 PLACEHOLDER = re.compile(r"HEREDOC_(\d+)_")
 
 
@@ -61,6 +79,9 @@ class Unavailable(Exception):
 
 def lint(texts):
     """Return the textlint messages of each text."""
+    import subprocess
+    import tempfile
+
     with tempfile.TemporaryDirectory() as folder:
         names = [f"{n}.md" for n in range(len(texts) + 1)]
         for name, text in zip(names, [*texts, CANARY]):
@@ -94,6 +115,8 @@ def split_command(command):
     """Return (tokens, heredocs, documents). Each heredoc body is replaced by a
     placeholder token first, because quotes inside it are not shell syntax.
     documents are the heredocs that are not scripts."""
+    import shlex
+
     heredocs = []
     documents = []
 
@@ -214,6 +237,8 @@ def posted_texts(command, cwd):
 
 
 def check_post(payload):
+    if payload.get("tool_name") == "apply_patch":  # A patch, not a shell command.
+        return None
     command = (payload.get("tool_input") or {}).get("command") or ""
     if not re.search(r"\bgh\s", command):
         return None
@@ -267,7 +292,7 @@ def new_lines(text, tool_input, patch):
 def check_file(payload):
     tool_input = payload.get("tool_input") or {}
     path = tool_input.get("file_path") or ""
-    if not path.endswith((".md", ".markdown", ".mdx")) or not os.path.isfile(path):
+    if not path.endswith(MARKDOWN) or not os.path.isfile(path):
         return None
     with open(path, encoding="utf-8") as f:
         text = f.read()
@@ -292,9 +317,128 @@ def check_file(payload):
     }
 
 
+def state_file(kind, name):
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    return os.path.join(STATE, f"{kind}-" + re.sub(r"[^\w-]", "_", name))
+
+
+def git(folder, *arguments):
+    """Return the output, or None when git fails."""
+    import subprocess
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", folder, "--no-optional-locks", *arguments],
+            capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError):
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
+def written_files(command, cwd, started):
+    """Return the Markdown files that the command wrote."""
+    variables = {"HOME": os.path.expanduser("~")}
+
+    def resolve(groups):
+        value = next((group for group in groups if group is not None), "")
+        value = VARIABLE.sub(lambda m: variables.get(m.group(1) or m.group(2), m.group(0)), value)
+        return os.path.expanduser(value)
+
+    for match in ASSIGNMENT.finditer(command):
+        variables[match.group(1)] = resolve(match.groups()[1:])
+    folders = [cwd]
+    for match in FOLDER.finditer(command):
+        # Relative to the folder before it, as in `cd a && cd b`.
+        folder = os.path.normpath(os.path.join(folders[-1], resolve(match.groups())))
+        if os.path.isdir(folder) and folder not in folders:
+            folders.append(folder)
+    command = VARIABLE.sub(lambda m: variables.get(m.group(1) or m.group(2), m.group(0)), command)
+    words = [word.replace("\0", " ") for word in NOT_PATH.split(command.replace("\\ ", "\0"))]
+    words += QUOTED.findall(command)
+    names = {os.path.expanduser(word) for word in words if word.endswith(MARKDOWN)}
+    paths = {os.path.join(folder, name) for folder in folders for name in names}
+    globs = ["--", ":/*.md", ":/*.mdx", ":/*.markdown"]
+    for folder in folders:
+        entries = (git(folder, "status", "--porcelain", "-z", "-uall", *globs) or "").split("\0")
+        changed = {entry[3:] for entry in entries if entry}
+        if "commit" in command:
+            log = git(folder, "log", f"--since={int(started)}", "--name-only", "--format=", "-z", *globs)
+            changed |= {name.strip("\n") for name in (log or "").split("\0")} - {""}
+        if changed:
+            top = (git(folder, "rev-parse", "--show-toplevel") or folder).rstrip("\n")
+            paths |= {os.path.join(top, name) for name in changed}
+
+    def is_new(path):
+        try:
+            status = os.stat(path)
+        except OSError:
+            return False
+        return os.path.isfile(path) and status.st_mtime >= started and 0 < status.st_size <= MAX_BYTES
+
+    return sorted({os.path.realpath(path) for path in paths if is_new(path)})
+
+
+def check_command(payload):
+    command = (payload.get("tool_input") or {}).get("command")
+    stamp = state_file("start", payload.get("tool_use_id") or "")
+    if not isinstance(command, str) or not os.path.exists(stamp):
+        return None
+    started = os.stat(stamp).st_mtime
+    os.remove(stamp)
+    texts = {}
+    for path in written_files(command, payload.get("cwd") or os.getcwd(), started):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            texts[path] = f.read()
+    if not texts:
+        return None
+
+    log = state_file("seen", payload.get("session_id") or "")
+    seen = set()
+    if os.path.exists(log):
+        with open(log, encoding="utf-8") as f:
+            seen = set(f.read().split())
+    import hashlib
+
+    found, keys = [], []
+    for (path, text), messages in zip(texts.items(), lint(list(texts.values()))):
+        if not messages:
+            continue
+        folder, name = os.path.split(path)
+        before = git(folder, "show", f"origin/HEAD:./{name}") or ""
+        known = set(before.splitlines())
+        lines = text.split("\n")
+        for message in messages:
+            line = lines[message["line"] - 1]
+            key = hashlib.sha256(f"{path}\0{line}\0{message['column']}".encode()).hexdigest()
+            if line.rstrip("\r") in known or key in seen:
+                continue
+            keys.append(key)
+            found.append(f"- {path}:{message['line']}: {describe(message)}")
+    if not found:
+        return None
+    with open(log, "a", encoding="utf-8") as f:
+        f.write("\n".join(keys[:SHOWN]) + "\n")  # The rest come up next time.
+    return {
+        "hookEventName": payload["hook_event_name"],
+        "additionalContext": (
+            "[指摘済みの言い方] いま書いた Markdown に、ユーザーが以前に直すよう求めた言い方があります。"
+            "自分が書いた行だけ、文の意味を保って書き直してください。"
+            "元データや、語そのものを話題にしている文は、そのままで構いません。\n"
+            + "\n".join(found[:SHOWN])
+            + (f"\n（ほか {len(found) - SHOWN} 件）" if len(found) > SHOWN else "")
+        ),
+    }
+
+
 def main():
     payload = json.load(sys.stdin)
-    check = check_file if payload.get("hook_event_name") == "PostToolUse" else check_post
+    if payload.get("hook_event_name", "").startswith("PostToolUse"):
+        check = check_file if "file_path" in (payload.get("tool_input") or {}) else check_command
+    else:
+        check = check_post
+        with open(state_file("start", payload.get("tool_use_id") or ""), "w", encoding="utf-8"):
+            pass
     try:
         output = check(payload)
     except Unavailable as error:
