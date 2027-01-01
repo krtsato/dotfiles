@@ -2,9 +2,9 @@
 # PostToolUse hook: check that a plan document reads without opening its
 # details, and hand the findings back to the model.
 #
-# Only mechanical properties are checked. "Is this plain Japanese" cannot be
-# measured; missing, thin, prose-only and jargon-laden summaries can be, and
-# those are the four ways the format has actually failed.
+# Only mechanical properties are checked: missing, thin and prose-only summaries,
+# and brackets in headings. English words are deliberately not reported. Asking
+# for Japanese made the writer invent words nobody uses ("鎖" for `chain`).
 #
 # Scope is deliberately narrow -- plan documents only. Applied to every markdown
 # file the warnings would become background noise and stop being read.
@@ -24,9 +24,9 @@ case "$file" in
 esac
 
 # MIN は空白を除いた文字数。良い例が 254、明らかに薄いものが 54〜89 だったので
-# その間に置いた。ALLOW は訳す必要のない語だけ。増え続けるのは検出される側。
+# その間に置いた。
 findings="$(awk -v MIN=150 '
-function flush(  n, body, name, jarg, w, i, arr) {
+function flush(  n, body, name) {
   if (head == "") return
   name = head; sub(/^#+ /, "", name)
   if (head ~ /（/ || head ~ /\(/)
@@ -38,22 +38,8 @@ function flush(  n, body, name, jarg, w, i, arr) {
   if (n < MIN) print "要約が薄い（" n " 字）: " name " — 詳細を開かずに中身が分かる水準に"
   else if (buf !~ /\|/ && buf !~ /(^|\n)[ \t]*[-*0-9]/)
     print "要約が文章だけ: " name " — 表・箇条書き・太字で見て分かる形に"
-  # コード表記は意図的な識別子なので落としてから英単語を拾う
-  jarg = buf; gsub(/`[^`]*`/, "", jarg)
-  gsub(/[^A-Za-z_-]/, " ", jarg)
-  split(jarg, arr, " "); hits = ""
-  for (i in arr) {
-    w = arr[i]
-    if (length(w) < 3) continue
-    if (w == toupper(w)) continue                 # 全大文字の略語は訳さなくてよい
-    if (index(ALLOW, " " tolower(w) " ")) continue
-    if (index(hits, " " w " ")) continue
-    hits = hits " " w " "
-  }
-  if (hits != "") { gsub(/  +/, " ", hits); print "要約に専門語:" " " name " —" hits "を日本語に" }
 }
 BEGIN {
-  ALLOW = " codex mdreview claude slack github gh go python markdownlint textlint jq yaml json pdf csv url "
   head = ""; buf = ""; depth = 0
 }
 /^#{2,6} / { flush(); head = $0; buf = ""; depth = 0; next }
