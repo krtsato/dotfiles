@@ -133,3 +133,9 @@ NODE_REPL_TRUSTED_BROWSER_CLIENT_SHA256S = "323bc3e687e17d7e377238d9f4c69111c4d0
 
 [hooks.state."$HOME/.codex/hooks.json:post_tool_use:0:0"]
 trusted_hash = "sha256:92363b3455a74f8ce61983233fc8f1cbb85cac0c8f1e4a687fc6cc9c9110074e"
+
+[hooks.state."/Users/s11639/.codex/hooks.json:post_tool_use:0:0"]
+trusted_hash = "sha256:787f246dda82d664b9ebcc1e86df36d92d8a877fd14c829af76c9fcce9a4eb7b"
+
+[hooks.state."/Users/s11639/.codex/hooks.json:pre_tool_use:0:0"]
+trusted_hash = "sha256:ac67e76e160f523aeea885be79f220469a153f29cd53cd50d04e33a8f7ffd118"
