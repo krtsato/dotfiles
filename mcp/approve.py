@@ -9,17 +9,28 @@ nothing (macsetup, an agent) should run it for you:
                whose .mcp.json defines one.
   Codex        ~/.codex/config.toml     projects."<place>".trust_level
                Codex reads .codex/config.toml below a place only when trusted.
+               The trust also covers every repository below the place.
 
 Needs Python 3.11+ (tomllib); mise provides it.
 """
 import json
 import os
+import shutil
 import sys
 import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.expanduser("~/.claude/settings.json")
 CODEX = os.path.expanduser("~/.codex/config.toml")
+
+
+def replace(path, text):
+    """Swap in the whole file, so a failed write cannot leave it empty."""
+    temporary = f"{path}.tmp-{os.getpid()}"
+    shutil.copy(path, temporary)  # keeps the permissions
+    with open(temporary, "w", encoding="utf-8") as file:
+        file.write(text)
+    os.replace(temporary, path)
 
 
 def main():
@@ -33,13 +44,11 @@ def main():
     new = [name for name in names if name not in approved]
     if new:
         settings["enabledMcpjsonServers"] = approved + new
-        with open(SETTINGS, "w", encoding="utf-8") as file:
-            json.dump(settings, file, indent=2, ensure_ascii=False)
-            file.write("\n")
+        replace(SETTINGS, json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
     print(f"Claude Code: {len(new)} server(s) newly approved, {len(names)} in total")
 
     with open(CODEX, encoding="utf-8") as file:
-        text = file.read()
+        before = text = file.read()
     projects = tomllib.loads(text).get("projects", {})
     for location in config["places"].values():
         path = os.path.expanduser(location)
@@ -51,8 +60,8 @@ def main():
         text = text.rstrip("\n") + f'\n\n[projects."{path}"]\ntrust_level = "trusted"\n'
         print(f"Codex: {location} trusted")
     tomllib.loads(text)
-    with open(CODEX, "w", encoding="utf-8") as file:
-        file.write(text)
+    if text != before:
+        replace(CODEX, text)
     return 0
 
 
