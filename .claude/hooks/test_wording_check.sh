@@ -76,6 +76,15 @@ expect pass "file rewritten in the same command" "cat > old.md <<'EOF'
 連携先
 EOF
 gh pr comment 1 --body-file old.md"
+expect deny "file appended to in the same command" "cat >> old.md <<'EOF'
+補足
+EOF
+gh pr comment 1 --body-file old.md"
+expect pass "fence in a list" "gh pr comment 1 --body '
+- ${bt}${bt}${bt}text
+  届け先
+  ${bt}${bt}${bt}
+'"
 expect pass "edit script" "python3 - <<'EOF'
 s.replace('届け先','連携先')
 EOF

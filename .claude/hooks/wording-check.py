@@ -41,7 +41,7 @@ HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(.*?)(?:\n[ \t]*\2(?=\
 INTERPRETER = re.compile(r"\b(python[\d.]*|node|ruby|perl|bash|zsh|sh)\b[^\n;&|]*$")
 # A quoted string or an escape (kept), or a comment (dropped).
 COMMENT = re.compile(r"""('[^']*'|"(?:\\.|[^"\\])*"|\\.)|(?<!\S)#[^\n]*""", re.S)
-FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,}).*?(?:^[ \t]*\1|\Z)", re.S | re.M)
+FENCE = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+\.)[ \t]+)?(`{3,}|~{3,}).*?(?:^[ \t]*\1|\Z)", re.S | re.M)
 PLACEHOLDER = re.compile(r"HEREDOC_(\d+)_")
 INLINE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 QUOTE = re.compile(r"^[ \t]*>.*$", re.M)
@@ -124,7 +124,8 @@ def flag_values(arguments):
 def posted_texts(command, cwd):
     tokens, heredocs, documents = split_command(command)
     pipelines = list(split_pipelines(tokens))
-    written = {b for a, b in zip(tokens, tokens[1:]) if a in (">", ">>")}
+    written = {b for a, b in zip(tokens, tokens[1:]) if a == ">"}
+    appended = {b for a, b in zip(tokens, tokens[1:]) if a == ">>"}
 
     def expand(value):
         return PLACEHOLDER.sub(lambda m: heredocs[int(m.group(1))], value)
@@ -136,13 +137,16 @@ def posted_texts(command, cwd):
     def read(value):
         """Return the texts of a file, or the documents saved by this command
         when the file is a variable or is (re)written here."""
+        texts = []
         path = os.path.expanduser(value)
         if os.path.isabs(path) or cwd:
             path = os.path.join(cwd or "/", path)
             if os.path.isfile(path) and value not in written:
                 with open(path, encoding="utf-8") as f:
-                    return [f.read()]
-        return documents_in(c for p in pipelines for c in p if {">", ">>", "tee"} & set(c))
+                    texts.append(f.read())
+        if not texts or value in appended:
+            texts += documents_in(c for p in pipelines for c in p if {">", ">>", "tee"} & set(c))
+        return texts
 
     for pipeline in pipelines:
         for position, words in enumerate(pipeline):
