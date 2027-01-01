@@ -9,7 +9,6 @@ Claude Code が読み書きするファイルの置き場と役割。**直す前
 - [置き場の全体像](#置き場の全体像)
 - [git で管理するもの — dotfiles の .claude](#git-で管理するもの--dotfiles-の-claude)
 - [git で管理しないもの — Claude Code が作る記録](#git-で管理しないもの--claude-code-が作る記録)
-- [MCP サーバー — 場所ごとに 1 つの一覧から書き出す](#mcp-サーバー--場所ごとに-1-つの一覧から書き出す)
 - [~/.claude.json — 全体の状態](#claudejson--全体の状態)
 - [各リポジトリ側のファイル](#各リポジトリ側のファイル)
 - [何を直すときにどこを直すか](#何を直すときにどこを直すか)
@@ -21,7 +20,7 @@ Claude Code が読み書きするファイルの置き場と役割。**直す前
 | 置き場 | git | 中身 |
 | --- | --- | --- |
 | `~/.claude/`（= dotfiles の `.claude/`） | 一部 | 指示・設定・skill（管理する）と、会話の記録・取得物（管理しない）が同居 |
-| `~/.claude.json` | しない | Claude Code の全体の状態と、**MCP サーバーの正本**。認証の値を含む |
+| `~/.claude.json` | しない | Claude Code の全体の状態。MCP サーバーはここに書かない（[mcp.md](mcp.md)） |
 | 各リポジトリの `CLAUDE.md`・`AGENTS.md`・`.claude/`・`.mcp.json` | リポジトリごと | そのリポジトリだけに効く指示と設定 |
 
 効き方は種類で違う（Claude Code の公式の説明書 <https://code.claude.com/docs/en/settings>・<https://code.claude.com/docs/en/memory>）。
@@ -30,7 +29,7 @@ Claude Code が読み書きするファイルの置き場と役割。**直す前
 | --- | --- |
 | 指示（`CLAUDE.md`・`rules/`） | 全体と各リポジトリのものが**全部あわせて**読み込まれる。どちらかが勝つのではない |
 | 設定（`settings.json` の項目） | 同じ項目は 手元（`.claude/settings.local.json`）＞ プロジェクト（`.claude/settings.json`）＞ 全体（`~/.claude/settings.json`）の順に勝つ。許可の一覧（`permissions.allow` など）のリストは足し合わされる（`fallbackModel`・`modelPicker` など一部の項目は別の決まり） |
-| MCP サーバー | 各リポジトリの `.mcp.json` が全体（`~/.claude.json`）より優先される |
+| MCP サーバー | 全体・上のフォルダ・そのリポジトリの `.mcp.json` が**足し合わされる**。同じ名前なら近い方が勝つ（[mcp.md](mcp.md)） |
 
 ## git で管理するもの — dotfiles の .claude
 
@@ -83,44 +82,6 @@ Claude Code は、決まった置き場を `cleanupPeriodDays`（既定 30 日�
 
 会話の記録は暗号化されていない。道具が読んだ値（`.env` の中身など）もそのまま残る。
 
-## MCP サーバー — 場所ごとに 1 つの一覧から書き出す
-
-**直すのは `mcp/servers.json` だけ。** Claude Code と Codex の設定は、ここから書き出す。
-
-| ファイル | 役割 |
-| --- | --- |
-| `mcp/servers.json` | **正本**。サーバーの定義と、使う場所（`places`）。使わなくなったサーバーは `places` を空にして残す |
-| `~/.config/mcp-servers/values.json` | 公開できない値（認証の値・社内のアドレス）。`servers.json` から `${名前}` で参照する。git の外に置き、macsetup の `make secrets-*` で運ぶ |
-| `mcp/apply.py` | 各場所へ書き出す。`--check` は書かずに、ずれがあれば終了コード 1 |
-| `mcp/approve.py` | Claude Code の承認と Codex の信頼を登録する。**人が流す**（Mac ごとに 1 回と、サーバーを足したとき） |
-
-書き出す物は場所ごとに 3 つ。どれも手で直さない。
-
-| 書き出す物 | 読むもの |
-| --- | --- |
-| `.mcp.json` | Claude Code。下にある全リポジトリにも効く（git の境目を越えて親をたどる） |
-| `.codex/config.toml` | Codex。`config.toml` の `project_root_markers` が `.mcp-root` を指すので、下のリポジトリにも効く |
-| `.mcp-root` | 場所の目印。この目印が無い所にある `.mcp.json` などは、他人の物とみなして上書きしない |
-
-サーバーを足す・直す・場所を変える手順:
-
-```sh
-$EDITOR ~/dev/me/dotfiles/mcp/servers.json
-~/dev/me/dotfiles/mcp/apply.py
-~/dev/me/dotfiles/mcp/approve.py   # サーバーを足したときだけ
-```
-
-- **全体の設定（`~/.claude.json` の `mcpServers`・`~/.codex/config.toml`）には足さない。** Claude Code は全体の設定と場所の設定を足し合わせるので、全体に書くとどこでも起動する。全体に書いて止めておく方法は無い（`disabled` や `enabled` を書いても無視されて起動する。`deniedMcpServers` で拒否すると場所ごとに戻せない）。2026-12-30 までは全体に 28 個あり、会話ごとにコンテナが 10 個起動していた
-- `~/.codex/config.toml` に残すのは Codex 自身が管理するもの（`node_repl`・`computer-use`・`cua_repl`）だけ
-- 目印のある場所では、Codex はその場所の `AGENTS.md` も下のリポジトリの会話で読む。自動実行で読ませたくないときは `codex exec -c 'project_root_markers=[".git"]'`
-- 自動実行の `claude -p` は、承認なしで `.mcp.json` のサーバーを起動する。要らないなら `--strict-mcp-config --mcp-config '{"mcpServers":{}}'` を付ける
-- 目印の無いリポジトリでは、Codex は起動したフォルダをルートとみなす。サブフォルダから起動すると、リポジトリ直下の `AGENTS.md` を読まない
-- `approve.py` の承認は**名前だけ**で効く。他人のリポジトリの `.mcp.json` に同じ名前（`github` など）があると、確認なしで起動する。知らないリポジトリは、開く前に `.mcp.json` を見る
-- 場所を `places` から外す・移すときは、元の場所の `.mcp.json`・`.codex/config.toml`・`.mcp-root` を手で消す（`apply.py` は一覧にある場所しか見ない）。`.mcp-root` が無い場所の 2 つは `apply.py` が書いた物ではないので消さない
-- **`claude mcp remove` は、そのサーバーのログインも消す。** 同じ定義が別の場所にあっても消える（2027-01-01 に canva で確認）
-- 名前に `.` は使えない（使えるのは英数字・`-`・`_`）
-- 認証の値はなるべく書かない。OAuth に対応したサーバーは OAuth にする（例: Stripe は `/mcp` からブラウザでログイン）。GitHub は `gh` のログインから起動のたびに取り出す
-
 ## ~/.claude.json — 全体の状態
 
 dotfiles の外にある 1 つのファイル。Claude Code がほぼ毎回書き換える。作業フォルダごとの状態（`projects`。信頼の登録など）と、
@@ -134,7 +95,7 @@ Claude Code の内部の状態が入る。**手で書き換えない**（動い�
 | `AGENTS.md` | Codex など向けの同じ指示。`CLAUDE.md` と同じ中身にする（リンク、または `CLAUDE.md` から `@AGENTS.md` で読み込む） |
 | `.claude/settings.json` | そのリポジトリだけの設定。git で共有する |
 | `.claude/settings.local.json` | そのリポジトリの、この Mac だけの設定。git で管理しない |
-| `.mcp.json` | そのリポジトリだけの MCP サーバー。[場所の設定](#mcp-サーバー--場所ごとに-1-つの一覧から書き出す)に足される。同じ名前ならこちらが優先される |
+| `.mcp.json` | そのリポジトリだけの MCP サーバー。[場所の設定](mcp.md)に足される。同じ名前ならこちらが優先される |
 
 **ホーム直下に `.mcp.json` を置かない。** ホームの下のすべての会話に効き、場所ごとに分けた意味が無くなる。
 
