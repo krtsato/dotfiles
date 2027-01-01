@@ -14,6 +14,10 @@ For every place this writes:
 Usage: apply.py           write the files
        apply.py --check   write nothing; exit 1 when a file is missing or stale
 
+Exit 3 means only that values are missing: expected on a new Mac until they are
+carried over. Servers that need them are left out of a place written for the
+first time; a place written before stays as it is.
+
 Runs on the Python 3.9 that ships with macOS, standard library only.
 """
 import json
@@ -109,15 +113,14 @@ def main(arguments):
         print(f"error: unknown place in servers.json: {sorted(unknown)}", file=sys.stderr)
         return 2
 
-    problems = 0
+    problems = missing = 0
     for place, location in config["places"].items():
         root = os.path.expanduser(location)
         if not os.path.isdir(root):
             print(f"{place}: skip, {location} does not exist")
             continue
 
-        before = read(os.path.join(root, ".mcp.json")) or ""
-        would_lose = []
+        left_out = []
         servers = {}
         for name, server in config["servers"].items():
             if place not in server["places"]:
@@ -127,13 +130,8 @@ def main(arguments):
                 servers[name] = expand(definition, values)
             except MissingValue as error:
                 print(f"{place}: {name} left out, {error} is not in {VALUES}", file=sys.stderr)
-                problems += 1
-                if json.dumps(name) + ": {" in before:
-                    would_lose.append(name)
-        if would_lose:
-            # A lost values.json must not remove servers that work today.
-            print(f"{place}: left as it is, it would lose {would_lose}", file=sys.stderr)
-            continue
+                left_out.append(name)
+        missing += len(left_out)
 
         files = {
             os.path.join(root, MARKER): NOTE,
@@ -145,6 +143,10 @@ def main(arguments):
         if foreign and not ours:
             print(f"{place}: not written, made by something else: {foreign}", file=sys.stderr)
             problems += 1
+            continue
+        if left_out and ours and not check:
+            # A lost values.json must not remove servers that work today.
+            print(f"{place}: left as it is until the missing values are back", file=sys.stderr)
             continue
 
         stale = [path for path, text in files.items() if read(path) != text]
@@ -158,7 +160,7 @@ def main(arguments):
             for path in stale:
                 write(path, files[path])
         print(f"{place}: {len(servers)} servers, {len(stale)} file(s) {'stale' if check else 'written'}")
-    return 1 if problems else 0
+    return 1 if problems else 3 if missing else 0
 
 
 if __name__ == "__main__":
