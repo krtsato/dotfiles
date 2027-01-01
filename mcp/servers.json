@@ -1,0 +1,147 @@
+{
+  "places": {
+    "awa": "~/go/src/github.com/awa",
+    "me": "~/dev/me",
+    "ysys": "~/dev/job/ysys",
+    "dxe": "~/dev/job/dxe"
+  },
+  "servers": {
+    "docbase": {
+      "places": ["awa"],
+      "url": "https://mcp.docbase.io/mcp"
+    },
+    "aws-mcp": {
+      "places": ["awa"],
+      "command": "docker",
+      "args": ["run", "--rm", "--interactive", "--pull=always", "--volume", "${HOME}/.aws:/app/.aws:ro", "public.ecr.aws/mcp-proxy-for-aws/mcp-proxy-for-aws:latest", "https://aws-mcp.us-east-1.api.aws/mcp", "--metadata", "AWS_REGION=ap-northeast-1"]
+    },
+    "datadog": {
+      "places": ["awa"],
+      "url": "https://mcp.datadoghq.com/v1/mcp?toolsets=core,apm,alerting"
+    },
+    "figjam": {
+      "places": ["awa"],
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "--network", "mcp-figjam", "--user", "${UID}:${GID}", "-v", "${HOME}/.config/figjam-mcp:/config:ro", "-e", "FIGJAM_MCP_TOKEN_FILE=/config/token", "-e", "MCP_FIGJAM_BRIDGE_URL=http://mcp-figjam-bridge:3000", "mcp-figjam", "serve"]
+    },
+    "admintool-prd": {
+      "places": ["awa"],
+      "url": "${ADMINTOOL_PRD_URL}"
+    },
+    "admintool-dev": {
+      "places": ["awa"],
+      "url": "${ADMINTOOL_DEV_URL}"
+    },
+    "wiz": {
+      "places": ["awa"],
+      "url": "https://mcp.app.wiz.io"
+    },
+    "bigquery": {
+      "places": ["awa"],
+      "command": "npx",
+      "args": ["--registry", "${BIGQUERY_NPM_REGISTRY}", "@ca-ai-ope/mcp-bigquery-server", "--project-id", "${BIGQUERY_PROJECT_ID}", "--location", "US", "--max-bytes-threshold", "10GB"],
+      "env": {"npm_config_prefer_online": "true", "npm_config_force": "true"}
+    },
+    "awa-slack": {
+      "places": ["awa"],
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-e", "AWS_SSM_SLACK_TOKEN_NAME", "-e", "AWS_REGION", "-v", "${HOME}/.aws:/root/.aws:ro", "ghcr.io/awa/mcp-slack:latest"],
+      "env": {"AWS_SSM_SLACK_TOKEN_NAME": "${AWA_SLACK_TOKEN_NAME}", "AWS_REGION": "ap-northeast-1"}
+    },
+    "awa-doc": {
+      "places": ["awa"],
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "ghcr.io/awa/doc-mcp-server:latest"]
+    },
+    "terraform": {
+      "places": ["awa"],
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "hashicorp/terraform-mcp-server:latest"]
+    },
+    "stripe": {
+      "places": ["awa"],
+      "url": "https://mcp.stripe.com"
+    },
+    "simply-rag": {
+      "places": ["awa"],
+      "url": "https://rag.simply.dev/search",
+      "headers": {"x-api-key": "${SIMPLY_RAG_API_KEY}"}
+    },
+    "awslabs-aws-documentation-mcp-server": {
+      "places": ["awa", "ysys"],
+      "command": "docker",
+      "args": ["run", "--rm", "--interactive", "--env", "FASTMCP_LOG_LEVEL=ERROR", "--env", "AWS_DOCUMENTATION_PARTITION=aws", "mcp/aws-documentation:latest"]
+    },
+    "github": {
+      "places": ["awa", "me", "ysys", "dxe"],
+      "command": "sh",
+      "args": ["-c", "GITHUB_PERSONAL_ACCESS_TOKEN=$(gh auth token) exec docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN ghcr.io/github/github-mcp-server"]
+    },
+    "canva": {
+      "places": ["ysys", "dxe"],
+      "url": "https://mcp.canva.com/mcp"
+    },
+    "drawio": {
+      "places": ["ysys"],
+      "command": "npx",
+      "args": ["-y", "@drawio/mcp"]
+    },
+    "notion": {
+      "places": ["me"],
+      "url": "https://mcp.notion.com/mcp"
+    },
+    "tradingview": {
+      "places": ["me"],
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-v", "${HOME}/dev/me/mcp-tradingview/data/paper-ledger:/ledger:ro", "-e", "TRADINGVIEW_LEDGER_PATH=/ledger", "mcp-tradingview"]
+    },
+    "applemusic": {
+      "places": ["me"],
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "--user", "${UID}:${GID}", "-v", "${HOME}/.config/mcp-applemusic:/config", "mcp-applemusic", "serve"]
+    },
+    "rekordbox": {
+      "places": ["me"],
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "--user", "${UID}:${GID}", "-v", "${HOME}/Library/Pioneer/rekordbox:/rekordbox:ro", "-v", "${HOME}/Music/mcp-rekordbox:/out", "-e", "MCP_REKORDBOX_OUT_HOST=${HOME}/Music/mcp-rekordbox", "-v", "${HOME}/Music:${HOME}/Music:ro", "-v", "${HOME}/.config/mcp-rekordbox/MidiMappings:/midi:ro", "mcp-rekordbox", "serve"]
+    },
+    "note": {
+      "places": ["me"],
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-e", "NOTE_COOKIES", "-e", "MAGAZINES_DIR=/magazines", "-v", "${HOME}/dev/me/mcp-note/magazines:/magazines", "mcp-note"],
+      "env": {"NOTE_COOKIES": "${NOTE_COOKIES}"}
+    },
+    "obsidian": {
+      "places": ["me"],
+      "command": "/opt/homebrew/bin/node",
+      "args": ["${HOME}/dev/me/.agent-tools/obsidian-mcp/dist/index.js"],
+      "env": {"OBSIDIAN_MCP_READONLY": "1", "OBSIDIAN_MCP_DISABLE_EXEC": "1", "OBSIDIAN_CLI_BIN": "/opt/homebrew/bin/obsidian"}
+    },
+    "cloudflare-docs": {
+      "places": ["me", "dxe"],
+      "command": "npx",
+      "args": ["mcp-remote", "https://docs.mcp.cloudflare.com/mcp"]
+    },
+    "astro-docs": {
+      "places": ["dxe"],
+      "command": "npx",
+      "args": ["mcp-remote", "https://mcp.docs.astro.build/mcp"]
+    },
+    "hono-docs": {
+      "places": ["dxe"],
+      "command": "npx",
+      "args": ["mcp-remote", "https://hono-docs-mcp.yusukebe.workers.dev/mcp"]
+    },
+    "mise": {
+      "places": [],
+      "command": "mise",
+      "args": ["mcp"],
+      "env": {"MISE_EXPERIMENTAL": "1"}
+    },
+    "awslabs-aws-api-mcp-server": {
+      "places": [],
+      "command": "docker",
+      "args": ["run", "--rm", "--interactive", "--env", "AWS_API_MCP_PROFILE_NAME=default", "--volume", "${HOME}/.aws:/app/.aws", "public.ecr.aws/awslabs-mcp/awslabs/aws-api-mcp-server:latest"]
+    }
+  }
+}
