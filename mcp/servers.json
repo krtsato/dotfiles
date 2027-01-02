@@ -81,6 +81,10 @@
       "places": ["ysys", "dxe"],
       "url": "https://mcp.canva.com/mcp"
     },
+    "mfc_ca": {
+      "places": ["ysys"],
+      "url": "https://beta.mcp.developers.biz.moneyforward.com/mcp/ca/v3"
+    },
     "drawio": {
       "places": ["ysys"],
       "command": "npx",
