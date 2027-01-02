@@ -8,7 +8,7 @@ description: >-
   「次はどう売買すべきだったか」のようなリクエストで使用。
   Do NOT use for 銘柄の絞り込み（screen-margin-improving-stocks を使う）、
   技法そのものの優位性の測定（evaluate-trading-technique-edge を使う）、発注、
-  税額や手取りの計算（約定の記録に手数料も税も入っていない）。
+  いくら勝ったか・手数料・指数との比較（analyze-trade-performance を使う）、税額の計算。
 ---
 
 # 売買を講義の技法と照らして振り返る
