@@ -58,6 +58,7 @@ def expand(node, values):
 def claude_json(servers):
     out = {}
     for name, server in servers.items():
+        server = {k: v for k, v in server.items() if k != "codex"}
         out[name] = {"type": "http", **server} if "url" in server else server
     return json.dumps({"mcpServers": out}, indent=2, ensure_ascii=False) + "\n"
 
@@ -74,7 +75,9 @@ def codex_toml(servers):
     lines = ["# " + NOTE]
     for name, server in servers.items():
         lines.append(f"[mcp_servers.{json.dumps(name)}]\n")
-        for key, value in server.items():
+        only_codex = server.get("codex", {})
+        shared = {k: v for k, v in server.items() if k != "codex"}
+        for key, value in {**shared, **only_codex}.items():
             key = "http_headers" if key == "headers" else key
             lines.append(f"{key} = {toml(value)}\n")
         lines.append("\n")

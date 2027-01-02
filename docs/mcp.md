@@ -27,6 +27,8 @@ $EDITOR ~/dev/me/dotfiles/mcp/servers.json
 ~/dev/me/dotfiles/mcp/approve.py   # サーバーを足したときだけ
 ```
 
+Codex だけに要る項目は、サーバーの定義の `codex` に書く（Claude Code には書き出さない）。例: `mfc_ca` の `oauth_resource` と `scopes`。公式の手順が指定していて、`scopes` が無いと Codex が関係のない権限まで要求し、ログインに失敗することがある。
+
 ## 書かない場所
 
 - **全体の設定（`~/.claude.json` の `mcpServers`・`~/.codex/config.toml`）には足さない。** Claude Code は全体の設定と場所の設定を足し合わせるので、全体に書くとどこでも起動する。全体に書いて止めておく方法は無い（`disabled` や `enabled` を書いても無視されて起動する。`deniedMcpServers` で拒否すると場所ごとに戻せない）。2026-12-30 までは全体に 28 個あり、会話ごとにコンテナが 10 個起動していた
