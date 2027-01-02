@@ -19,7 +19,7 @@ import time
 HOME = pathlib.Path.home()
 TM = pathlib.Path(os.environ.get("REVIEW_TM", HOME / "dev/me/trade-moomoo"))
 IK = pathlib.Path(os.environ.get("REVIEW_IK", HOME / "dev/me/mcp-invest-knowledge"))
-STORE = pathlib.Path(os.environ.get("TRADE_PERFORMANCE_DIR", IK / "records/trade-performance"))
+STORE = pathlib.Path(os.environ.get("TRADE_PERFORMANCE_DIR", IK / "derived/trade-performance"))
 RAW = STORE / "raw" / "moomoo"
 DEALS = RAW / "deals.json"
 FEES = RAW / "fees.json"

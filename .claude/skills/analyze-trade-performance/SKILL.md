@@ -69,15 +69,15 @@ go run ./cmd/trade-performance compare [<前> <後>]
 
 ### 4. 記録をコミットする
 
-`records/trade-performance/` に出来た変更を PR にしてマージする。コミットの前に、`raw/` が入っていないことを確かめる。
+`derived/trade-performance/` に出来た変更を PR にしてマージする。コミットの前に、`raw/` が入っていないことを確かめる。
 
 ```bash
 cd ~/dev/me/mcp-invest-knowledge
-git add records/trade-performance
+git add derived/trade-performance
 git diff --cached --name-only | grep '/raw/' && echo 'NG' || echo 'OK'
 ```
 
-codex にレビューさせるときは、差分から `records/` を除く。
+codex にレビューさせるときは、差分から `derived/trade-performance/` を除く。
 
 ## SBI 証券の履歴が置かれたとき
 
@@ -85,7 +85,7 @@ codex にレビューさせるときは、差分から `records/` を除く。
 
 1. 置き場所は `~/Downloads/sbi-trades/`。**中身をチャットに出さず**、列名と行数だけを読む
 2. `docs/trade-performance.md` の「証券会社を足す」に従って取り込みを書く
-3. 書き出しを 同じ記録の `raw/` に `sbi` フォルダを作ってそこ に移す。以後は手順 1 が自動で取り込む
+3. 書き出しを、記録の `raw/` の下に作る `sbi` フォルダへ移す。以後は手順 1 が自動で取り込む
 4. 信用の損益の合計が、SBI の決済損益の合計と合うことを確かめる。合わなければ使わない
 5. 長期保有の銘柄を持ち主に聞き、`labels.json` に足す
 
