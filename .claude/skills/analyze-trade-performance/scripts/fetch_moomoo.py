@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read the moomoo account's fills and their fees into the private store. Read-only.
+"""Read the moomoo account's fills and their fees into the record's raw/ folder, which git ignores. Read-only.
 
 Usage: fetch_moomoo.py [START]     START (YYYY-MM-DD) is only needed the first time;
                                    later runs continue a week before the newest fill.
@@ -18,7 +18,8 @@ import time
 
 HOME = pathlib.Path.home()
 TM = pathlib.Path(os.environ.get("REVIEW_TM", HOME / "dev/me/trade-moomoo"))
-STORE = pathlib.Path(os.environ.get("TRADE_PERFORMANCE_DIR", HOME / ".local/share/trade-performance"))
+IK = pathlib.Path(os.environ.get("REVIEW_IK", HOME / "dev/me/mcp-invest-knowledge"))
+STORE = pathlib.Path(os.environ.get("TRADE_PERFORMANCE_DIR", IK / "records/trade-performance"))
 RAW = STORE / "raw" / "moomoo"
 DEALS = RAW / "deals.json"
 FEES = RAW / "fees.json"
@@ -51,9 +52,6 @@ def save(path, doc):
 
 def main():
     os.umask(0o077)
-    store = STORE.resolve()
-    if any((d / ".git").exists() for d in (store, *store.parents)):
-        sys.exit("error: TRADE_PERFORMANCE_DIR is inside a git working tree; keep it outside")
     RAW.mkdir(parents=True, exist_ok=True)
     lock = open(STORE / ".lock", "a", encoding="utf-8")  # the one trade-performance takes
     try:

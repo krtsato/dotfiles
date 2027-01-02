@@ -22,7 +22,8 @@ allowed-tools: Bash(sh *), Bash(python3 *), Bash(go *), Bash(ls *), Read, Grep
 ## CRITICAL: 先に読むこと
 
 - **明細・株数・口座番号をチャットに出さない。** 出してよい金額は合計だけ（持ち主の許可は 2027-01-02）。
-- **金額入りのファイルを git に入れない。** `derived/trade-performance/` に入るのは、道具が書く金額の無い報告書だけ。
+- **記録は金額ごと `mcp-invest-knowledge` にコミットする**（持ち主の決定、2027-01-02）。非公開のこのリポジトリだけの例外で、ほかのリポジトリ・PR の本文・issue には金額を書かない。
+- **証券会社の書き出し（`raw/`）はコミットしない。** 口座番号や氏名が載る会社がある。
 - **証券会社には照会しかしない。** 発注のスクリプトを呼ばない。
 - **「数字を信じる前に」の表を最初に読む。** 空でない行は、成績より先に伝える。
 - **保有日数の表だけで「長く持てば勝てた」と言わない。** 「売った後の値動き」と一緒に読む。
@@ -38,7 +39,7 @@ sh ~/.claude/skills/analyze-trade-performance/scripts/analyse.sh 2026-01-01 2026
 moomoo の新しい約定と手数料を読み足し、置いてある書き出しを全社分取り込み、計算して保存する。
 照会せずに計算だけやり直すときは `SKIP_FETCH=1` を付ける。
 
-初めての Mac では、先に約定を読む。**測りたい期間の 1 年前**から読む（買った日が前の年でも損益が出るように）。
+`raw/` が無い Mac では、先に約定を読む。**測りたい期間の 1 年前**から読む（買った日が前の年でも損益が出るように）。
 
 ```bash
 python3 ~/.claude/skills/analyze-trade-performance/scripts/fetch_moomoo.py 2025-01-01
@@ -66,15 +67,17 @@ go run ./cmd/trade-performance compare [<前> <後>]
 5. 前回があれば、変わった点
 6. 数えられなかった取引
 
-### 4. 金額の無い報告書をコミットする
+### 4. 記録をコミットする
 
-`mcp-invest-knowledge/derived/trade-performance/` に出来た報告書を PR にする。コミットの前に、円の金額が無いことを確かめる（見つかった行は表示せず、ファイル名だけを出す）。
+`records/trade-performance/` に出来た変更を PR にしてマージする。コミットの前に、`raw/` が入っていないことを確かめる。
 
 ```bash
-grep -lE '[0-9] 円' ~/dev/me/mcp-invest-knowledge/derived/trade-performance/*.md && echo 'NG' || echo 'OK'
+cd ~/dev/me/mcp-invest-knowledge
+git add records/trade-performance
+git diff --cached --name-only | grep '/raw/' && echo 'NG' || echo 'OK'
 ```
 
-メモと口座の区分は、金額や番号が混じりうるので、この報告書には初めから載らない。
+codex にレビューさせるときは、差分から `records/` を除く。
 
 ## SBI 証券の履歴が置かれたとき
 
@@ -82,7 +85,7 @@ grep -lE '[0-9] 円' ~/dev/me/mcp-invest-knowledge/derived/trade-performance/*.m
 
 1. 置き場所は `~/Downloads/sbi-trades/`。**中身をチャットに出さず**、列名と行数だけを読む
 2. `docs/trade-performance.md` の「証券会社を足す」に従って取り込みを書く
-3. 書き出しを `~/.local/share/trade-performance/raw/sbi/` に移す。以後は手順 1 が自動で取り込む
+3. 書き出しを 同じ記録の `raw/` に `sbi` フォルダを作ってそこ に移す。以後は手順 1 が自動で取り込む
 4. 信用の損益の合計が、SBI の決済損益の合計と合うことを確かめる。合わなければ使わない
 5. 長期保有の銘柄を持ち主に聞き、`labels.json` に足す
 

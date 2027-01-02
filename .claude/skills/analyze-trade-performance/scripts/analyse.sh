@@ -6,13 +6,14 @@
 #   analyse.sh 2026-01-01 2026-12-31 "memo"
 #   SKIP_FETCH=1 analyse.sh ...     measure the stored fills again, asking no broker
 #
-# Without amounts, the report also goes to derived/trade-performance/<from>_<to>.md.
+# The result lands in records/trade-performance, for the caller to commit.
 set -eu
 
 [ $# -ge 2 ] || { echo "usage: analyse.sh <from> <to> [memo]" >&2; exit 64; }
 FROM="$1"; TO="$2"; NOTE="${3:-}"
 IK="${REVIEW_IK:-$HOME/dev/me/mcp-invest-knowledge}"
-STORE="${TRADE_PERFORMANCE_DIR:-$HOME/.local/share/trade-performance}"
+STORE="${TRADE_PERFORMANCE_DIR:-$IK/records/trade-performance}"
+export TRADE_PERFORMANCE_DIR="$STORE"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BIN="$(mktemp -d)"
 trap 'rm -rf "$BIN"' EXIT
@@ -24,5 +25,4 @@ for d in "$STORE"/raw/*/; do
   [ -d "$d" ] || continue
   "$BIN/tp" import -broker "$(basename "$d")" "$d"*
 done
-mkdir -p "$IK/derived/trade-performance"
-"$BIN/tp" run -from "$FROM" -to "$TO" -note "$NOTE" -public "$IK/derived/trade-performance/${FROM}_${TO}.md"
+"$BIN/tp" run -from "$FROM" -to "$TO" -note "$NOTE"
