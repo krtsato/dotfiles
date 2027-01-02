@@ -81,6 +81,14 @@
       "places": ["ysys", "dxe"],
       "url": "https://mcp.canva.com/mcp"
     },
+    "mfc_ca": {
+      "places": ["ysys"],
+      "url": "https://beta.mcp.developers.biz.moneyforward.com/mcp/ca/v3",
+      "codex": {
+        "oauth_resource": "https://beta.mcp.developers.biz.moneyforward.com/mcp/ca/v3",
+        "scopes": ["mfc/accounting/offices.read", "mfc/accounting/accounts.read", "mfc/accounting/departments.read", "mfc/accounting/journal.read", "mfc/accounting/journal.write", "mfc/accounting/report.read", "mfc/accounting/taxes.read", "mfc/accounting/trade_partners.read", "mfc/accounting/trade_partners.write", "mfc/accounting/connected_account.read", "mfc/accounting/transaction.read", "mfc/accounting/transaction.write", "mfc/accounting/journal_rule.read", "mfc/accounting/journal_rule.write"]
+      }
+    },
     "drawio": {
       "places": ["ysys"],
       "command": "npx",
